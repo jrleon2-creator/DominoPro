@@ -1,2051 +1,719 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DominoPro - Estadísticas de Dominó</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        :root {
-            --primary: #2c3e50;
-            --secondary: #e74c3c;
-            --accent: #f39c12;
-            --light: #ecf0f1;
-            --dark: #2c3e50;
-            --background: #1a2530;
-            --card-bg: rgba(255, 255, 255, 0.95);
-            --text: #333;
-            --success: #27ae60;
-        }
-        
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
-        
-        body {
-            background: var(--background) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect x="0" y="0" width="50" height="50" fill="%232c3e50"/><rect x="50" y="0" width="50" height="50" fill="%23e74c3c"/><rect x="0" y="50" width="50" height="50" fill="%23e74c3c"/><rect x="50" y="50" width="50" height="50" fill="%232c3e50"/></svg>');
-            background-size: cover;
-            color: var(--light);
-            min-height: 100vh;
-            padding: 20px;
-        }
-        
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-        
-        header {
-            text-align: center;
-            padding: 20px;
-            margin-bottom: 30px;
-            background: rgba(44, 62, 80, 0.9);
-            border-radius: 10px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
-            position: relative;
-            overflow: hidden;
-        }
-        
-        header::before {
-            content: "";
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 5px;
-            background: linear-gradient(90deg, var(--secondary), var(--accent), var(--secondary));
-        }
-        
-        h1 {
-            font-size: 2.8rem;
-            color: var(--accent);
-            margin-bottom: 10px;
-            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
-        }
-        
-        .app-description {
-            font-size: 1.2rem;
-            margin-bottom: 20px;
-            color: var(--light);
-        }
-        
-        .tabs {
-            display: flex;
-            justify-content: center;
-            margin-bottom: 25px;
-            background: rgba(44, 62, 80, 0.8);
-            border-radius: 10px;
-            overflow: hidden;
-            flex-wrap: wrap;
-        }
-        
-        .tab-button {
-            padding: 15px 25px;
-            background: none;
-            border: none;
-            color: var(--light);
-            font-size: 1.1rem;
-            cursor: pointer;
-            transition: all 0.3s;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        
-        .tab-button.active {
-            background: var(--secondary);
-            font-weight: bold;
-        }
-        
-        .tab-button:hover {
-            background: rgba(231, 76, 60, 0.7);
-        }
-        
-        .tab-content {
-            display: none;
-            background: var(--card-bg);
-            padding: 25px;
-            border-radius: 10px;
-            color: var(--text);
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-            margin-bottom: 30px;
-        }
-        
-        .tab-content.active {
-            display: block;
-            animation: fadeIn 0.5s;
-        }
-        
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        
-        .form-group {
-            margin-bottom: 20px;
-        }
-        
-        label {
-            display: block;
-            margin-bottom: 8px;
-            font-weight: bold;
-            color: var(--dark);
-        }
-        
-        input, select {
-            width: 100%;
-            padding: 12px 15px;
-            border: 2px solid #ddd;
-            border-radius: 6px;
-            font-size: 1rem;
-            transition: border-color 0.3s;
-        }
-        
-        input:focus, select:focus {
-            border-color: var(--secondary);
-            outline: none;
-        }
-        
-        button {
-            background: var(--secondary);
-            color: white;
-            border: none;
-            padding: 12px 20px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 1rem;
-            transition: all 0.3s;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-        }
-        
-        button:hover {
-            background: #c0392b;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-        }
-        
-        .btn-secondary {
-            background: var(--primary);
-        }
-        
-        .btn-secondary:hover {
-            background: #1e2a38;
-        }
-        
-        .btn-success {
-            background: var(--success);
-        }
-        
-        .btn-success:hover {
-            background: #219653;
-        }
-        
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 20px 0;
-            background: white;
-            border-radius: 8px;
-            overflow: hidden;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-        }
-        
-        th, td {
-            padding: 15px;
-            text-align: left;
-            border-bottom: 1px solid #ddd;
-        }
-        
-        th {
-            background: var(--primary);
-            color: white;
-            font-weight: 600;
-        }
-        
-        tr:nth-child(even) {
-            background-color: #f8f9fa;
-        }
-        
-        tr:hover {
-            background-color: #e9ecef;
-        }
-        
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 25px;
-            margin-bottom: 25px;
-        }
-        
-        .stat-card {
-            background: white;
-            border-radius: 10px;
-            padding: 20px;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
-            border-top: 5px solid var(--accent);
-        }
-        
-        .stat-card h3 {
-            color: var(--primary);
-            margin-bottom: 15px;
-            padding-bottom: 10px;
-            border-bottom: 2px solid var(--accent);
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        
-        .progress-container {
-            margin: 25px 0;
-        }
-        
-        .progress-bar {
-            height: 35px;
-            background: #e0e0e0;
-            border-radius: 18px;
-            overflow: hidden;
-            position: relative;
-            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.1);
-        }
-        
-        .progress {
-            height: 100%;
-            background: linear-gradient(90deg, var(--secondary), var(--accent));
-            border-radius: 18px;
-            text-align: center;
-            line-height: 35px;
-            color: white;
-            font-weight: bold;
-            transition: width 0.8s ease-in-out;
-        }
-        
-        .milestone {
-            display: flex;
-            justify-content: space-between;
-            margin-top: 10px;
-        }
-        
-        .milestone span {
-            font-size: 0.9rem;
-            color: var(--dark);
-            font-weight: 500;
-        }
-        
-        .player-tag {
-            display: inline-flex;
-            align-items: center;
-            background: var(--primary);
-            color: white;
-            padding: 8px 15px;
-            border-radius: 20px;
-            margin: 5px;
-            gap: 5px;
-        }
-        
-        .domino-icon {
-            font-size: 1.5rem;
-            margin-right: 5px;
-        }
-        
-        .card {
-            background: white;
-            border-radius: 10px;
-            padding: 20px;
-            margin-bottom: 25px;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
-        }
-        
-        .card h2 {
-            color: var(--primary);
-            margin-bottom: 15px;
-            padding-bottom: 10px;
-            border-bottom: 2px solid var(--accent);
-        }
-        
-        .team-badge {
-            display: inline-block;
-            background: var(--accent);
-            color: white;
-            padding: 5px 10px;
-            border-radius: 4px;
-            font-size: 0.9rem;
-            margin-left: 8px;
-        }
-        
-        .current-game {
-            background: #fff8e1;
-            border-left: 5px solid var(--accent);
-        }
-        
-        .game-target {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin: 15px 0;
-        }
-        
-        .target-input {
-            width: 100px;
-        }
-        
-        .hands-history {
-            margin-top: 20px;
-            max-height: 300px;
-            overflow-y: auto;
-        }
-        
-        .hand-row {
-            display: grid;
-            grid-template-columns: 50px 1fr 1fr 1fr 1fr 1fr;
-            gap: 10px;
-            padding: 10px;
-            border-bottom: 1px solid #eee;
-        }
-        
-        .hand-row.header {
-            font-weight: bold;
-            background-color: #f5f5f5;
-            position: sticky;
-            top: 0;
-            z-index: 10;
-        }
-        
-        .hand-total {
-            font-weight: bold;
-            background-color: #f0f7ff;
-        }
-        
-        .score-display {
-            font-size: 1.5rem;
-            font-weight: bold;
-            min-width: 50px;
-            text-align: center;
-        }
-        
-        .player-container {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 15px;
-            margin-bottom: 15px;
-        }
-        
-        .player-field {
-            margin-bottom: 10px;
-        }
-        
-        .game-type-selector {
-            display: flex;
-            gap: 15px;
-            margin-bottom: 20px;
-        }
-        
-        .game-type-btn {
-            flex: 1;
-            text-align: center;
-            padding: 15px;
-            background-color: #f5f5f5;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.3s;
-            border: 2px solid transparent;
-        }
-        
-        .game-type-btn.active {
-            background-color: var(--accent);
-            color: white;
-            border-color: var(--primary);
-        }
-        
-        .game-type-btn:hover {
-            background-color: #e0e0e0;
-        }
-        
-        @media (max-width: 968px) {
-            .hand-row {
-                grid-template-columns: 1fr 1fr 1fr;
-                grid-template-rows: auto auto;
-                gap: 5px;
-            }
-            
-            .hand-row > div:nth-child(1) {
-                grid-column: 1 / 2;
-                grid-row: 1 / 2;
-            }
-            
-            .hand-row > div:nth-child(2) {
-                grid-column: 2 / 3;
-                grid-row: 1 / 2;
-            }
-            
-            .hand-row > div:nth-child(3) {
-                grid-column: 3 / 4;
-                grid-row: 1 / 2;
-            }
-            
-            .hand-row > div:nth-child(4) {
-                grid-column: 1 / 2;
-                grid-row: 2 / 3;
-            }
-            
-            .hand-row > div:nth-child(5) {
-                grid-column: 2 / 3;
-                grid-row: 2 / 3;
-            }
-            
-            .hand-row > div:nth-child(6) {
-                grid-column: 3 / 4;
-                grid-row: 2 / 3;
-            }
-            
-            .player-container {
-                grid-template-columns: 1fr;
-            }
-        }
+<script>
+    // --- ESTADO DE LA APLICACIÓN Y PERSISTENCIA ---
+    let players = JSON.parse(localStorage.getItem('dominoPlayers')) || [];
+    let games = JSON.parse(localStorage.getItem('dominoGames')) || [];
+    
+    // Estado inicial de la partida en vivo
+    let currentGame = {
+        type: "parejas", 
+        players: [],
+        scores: {},
+        target: 300,
+        completed: false,
+        hands: []
+    };
 
-        @media (max-width: 768px) {
-            .stats-grid {
-                grid-template-columns: 1fr;
-            }
-            
-            .tabs {
-                flex-direction: column;
-            }
-            
-            .tab-button {
-                width: 100%;
-                justify-content: center;
-            }
-            
-            h1 {
-                font-size: 2.2rem;
-            }
-            
-            .game-type-selector {
-                flex-direction: column;
-            }
-        }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <header>
-            <h1><i class="fas fa-dice-domino domino-icon"></i> DominoPro</h1>
-            <p class="app-description">Sistema de seguimiento de estadísticas para jugadores de dominó</p>
-        </header>
-        
-        <div class="tabs">
-            <button class="tab-button active" data-tab="players">
-                <i class="fas fa-users"></i> Jugadores
-            </button>
-            <button class="tab-button" data-tab="games">
-                <i class="fas fa-clipboard-list"></i> Partidas
-            </button>
-            <button class="tab-button" data-tab="live-game">
-                <i class="fas fa-play-circle"></i> Partida en Vivo
-            </button>
-            <button class="tab-button" data-tab="stats">
-                <i class="fas fa-chart-line"></i> Estadísticas
-            </button>
-            <button class="tab-button" data-tab="progress">
-                <i class="fas fa-trophy"></i> Progreso
-            </button>
-        </div>
-        
-        <div id="players" class="tab-content active">
-            <div class="card">
-                <h2><i class="fas fa-user-plus"></i> Agregar Nuevo Jugador</h2>
-                <form id="player-form">
-                    <div class="form-group">
-                        <label for="player-name">Nombre del Jugador:</label>
-                        <input type="text" id="player-name" placeholder="Ej: Carlos Rodríguez" required>
-                    </div>
-                    <button type="submit"><i class="fas fa-plus-circle"></i> Agregar Jugador</button>
-                </form>
-            </div>
-            
-            <div class="card">
-                <h2><i class="fas fa-list"></i> Jugadores Registrados</h2>
-                <table id="players-table">
-                    <thead>
-                        <tr>
-                            <th>Nombre</th>
-                            <th>Partidas</th>
-                            <th>Ganadas</th>
-                            <th>Perdidas</th>
-                            <th>Promedio</th>
-                            <th>Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        
-        <div id="games" class="tab-content">
-            <div class="card">
-                <h2><i class="fas fa-plus-circle"></i> Registrar Nueva Partida</h2>
-                <form id="game-form">
-                    <div class="form-group">
-                        <label for="game-date">Fecha:</label>
-                        <input type="date" id="game-date" required>
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="game-type">Tipo de Partida:</label>
-                        <select id="game-type" required>
-                            <option value="parejas">Por Parejas</option>
-                            <option value="individual">Individual</option>
-                            <option value="triples">Triples</option>
-                        </select>
-                    </div>
-                    
-                    <div id="players-config">
-                        <!-- Los campos de jugadores se cargarán dinámicamente según el tipo de partida -->
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="winning-player">Jugador Ganador:</label>
-                        <select id="winning-player" required>
-                            <option value="">Seleccionar jugador</option>
-                        </select>
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="game-points">Puntos del Ganador:</label>
-                        <input type="number" id="game-points" min="0" required>
-                    </div>
-                    
-                    <button type="submit"><i class="fas fa-save"></i> Registrar Partida</button>
-                </form>
-            </div>
-            
-            <div class="card">
-                <h2><i class="fas fa-history"></i> Historial de Partidas</h2>
-                <table id="games-table">
-                    <thead>
-                        <tr>
-                            <th>Fecha</th>
-                            <th>Tipo</th>
-                            <th>Jugadores</th>
-                            <th>Ganador</th>
-                            <th>Puntos</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        
-        <div id="live-game" class="tab-content">
-            <div class="card current-game">
-                <h2><i class="fas fa-play-circle"></i> Partida en Curso</h2>
-                
-                <div class="form-group">
-                    <label>Meta de Puntos para esta Partida:</label>
-                    <div class="game-target">
-                        <select id="game-target">
-                            <option value="100">100 puntos</option>
-                            <option value="150">150 puntos</option>
-                            <option value="200">200 puntos</option>
-                            <option value="250">250 puntos</option>
-                            <option value="300" selected>300 puntos</option>
-                            <option value="350">350 puntos</option>
-                            <option value="400">400 puntos</option>
-                            <option value="450">450 puntos</option>
-                            <option value="500">500 puntos</option>
-                        </select>
-                        <span id="target-display">Meta: 300 puntos</span>
-                    </div>
-                </div>
-                
-                <div class="game-type-selector">
-                    <div class="game-type-btn active" data-type="parejas">
-                        <i class="fas fa-handshake"></i>
-                        <h3>Por Parejas</h3>
-                        <p>2 vs 2 jugadores</p>
-                    </div>
-                    <div class="game-type-btn" data-type="individual">
-                        <i class="fas fa-user"></i>
-                        <h3>Individual</h3>
-                        <p>1 vs 1 jugadores</p>
-                    </div>
-                    <div class="game-type-btn" data-type="triples">
-                        <i class="fas fa-users"></i>
-                        <h3>Triples</h3>
-                        <p>3 jugadores individuales</p>
-                    </div>
-                </div>
-                
-                <div id="player-selection">
-                    <div class="form-group">
-                        <label>Seleccionar Jugadores:</label>
-                        <div id="players-container" class="player-container">
-                            <!-- Jugadores se cargarán dinámicamente según el tipo de partida -->
-                        </div>
-                    </div>
-                </div>
-                
-                <div id="scoreboards-container">
-                    <!-- Tableros de puntuación se cargarán dinámicamente -->
-                </div>
-                
-                <div class="card">
-                    <h3>Registrar Nueva Mano</h3>
-                    <div id="hand-inputs">
-                        <!-- Campos para ingresar puntos se cargarán dinámicamente -->
-                    </div>
-                    <button onclick="addHand()"><i class="fas fa-plus"></i> Agregar Mano</button>
-                </div>
-                
-                <div class="card">
-                    <h3>Historial de Manos</h3>
-                    <div class="hands-history">
-                        <div id="hands-header" class="hand-row header">
-                            <!-- Encabezado de la tabla se cargará dinámicamente -->
-                        </div>
-                        <div id="hands-container">
-                        </div>
-                    </div>
-                </div>
-                
-                <div id="game-result" style="display: none;">
-                    <h3>¡Partida Terminada!</h3>
-                    <p id="winning-message"></p>
-                    <button id="save-game-btn" class="btn-success"><i class="fas fa-trophy"></i> Guardar Resultados</button>
-                </div>
-                
-                <div class="form-group" style="margin-top: 20px;">
-                    <button onclick="resetGame()" class="btn-secondary"><i class="fas fa-redo"></i> Reiniciar Partida</button>
-                </div>
-            </div>
-        </div>
-        
-        <div id="stats" class="tab-content">
-            <div class="stats-grid">
-                <div class="stat-card">
-                    <h3><i class="fas fa-user"></i> Mejores Jugadores Individuales</h3>
-                    <table id="individual-stats">
-                        <thead>
-                            <tr>
-                                <th>Jugador</th>
-                                <th>Ganadas</th>
-                                <th>Perdidas</th>
-                                <th>Promedio</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                        </tbody>
-                    </table>
-                </div>
-                
-                <div class="stat-card">
-                    <h3><i class="fas fa-handshake"></i> Mejores Parejas</h3>
-                    <table id="team-stats">
-                        <thead>
-                            <tr>
-                                <th>Pareja</th>
-                                <th>Ganadas</th>
-                                <th>Perdidas</th>
-                                <th>Promedio</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            
-            <div class="stat-card">
-                <h3><i class="fas fa-star"></i> Puntos Acumulados</h3>
-                <table id="points-stats">
-                    <thead>
-                        <tr>
-                            <th>Jugador</th>
-                            <th>Puntos Individuales</th>
-                            <th>Puntos en Pareja</th>
-                            <th>Total</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        
-        <div id="progress" class="tab-content">
-            <div class="card">
-                <h2><i class="fas fa-bullseye"></i> Progreso de Metas</h2>
-                
-                <div class="form-group">
-                    <label for="selected-player">Seleccionar Jugador:</label>
-                    <select id="selected-player">
-                        <option value="">Seleccionar jugador</option>
-                    </select>
-                </div>
-                
-                <div class="progress-container">
-                    <h3>Progreso hacia la meta de 1000 puntos</h3>
-                    <div class="progress-bar">
-                        <div class="progress" id="player-progress" style="width: 0%;">0%</div>
-                    </div>
-                    <div class="milestone">
-                        <span>0</span>
-                        <span>250</span>
-                        <span>500</span>
-                        <span>750</span>
-                        <span>1000</span>
-                    </div>
-                </div>
-                
-                <div class="stats-grid">
-                    <div class="stat-card">
-                        <h3><i class="fas fa-check-circle"></i> Metas Alcanzadas</h3>
-                        <ul id="achieved-milestones">
-                        </ul>
-                    </div>
-                    
-                    <div class="stat-card">
-                        <h3><i class="fas fa-flag"></i> Próximas Metas</h3>
-                        <ul id="next-milestones">
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    // --- ELEMENTOS DEL DOM ---
+    const tabButtons = document.querySelectorAll('.tab-button');
+    const tabContents = document.querySelectorAll('.tab-content');
+    const playersTable = document.getElementById('players-table').querySelector('tbody');
+    const gamesTable = document.getElementById('games-table').querySelector('tbody');
+    const playerForm = document.getElementById('player-form');
+    const gameForm = document.getElementById('game-form');
 
-    <script>
-        // Almacenamiento de datos
-        let players = JSON.parse(localStorage.getItem('dominoPlayers')) || [];
-        let games = JSON.parse(localStorage.getItem('dominoGames')) || [];
-        
-        // Estado de la partida en vivo
-        let currentGame = {
-            type: "parejas", // parejas, individual, triples
-            players: [],
-            scores: {},
-            target: 300,
-            completed: false,
-            hands: []
-        };
-        
-        // Elementos del DOM
-        const tabButtons = document.querySelectorAll('.tab-button');
-        const tabContents = document.querySelectorAll('.tab-content');
-        
-        // Cambio de pestañas
-        tabButtons.forEach(button => {
-            button.addEventListener('click', () => {
-                const tabId = button.getAttribute('data-tab');
-                
-                tabButtons.forEach(btn => btn.classList.remove('active'));
-                tabContents.forEach(content => content.classList.remove('active'));
-                
-                button.classList.add('active');
-                document.getElementById(tabId).classList.add('active');
-                
-                // Actualizar datos cuando se cambia a la pestaña de estadísticas
-                if (tabId === 'stats') {
-                    updateStats();
-                } else if (tabId === 'progress') {
-                    updateProgressUI();
-                } else if (tabId === 'live-game') {
-                    updateLiveGameUI();
-                } else if (tabId === 'games') {
-                    updateGameFormUI();
-                }
-            });
+    // --- ENRUTADOR DE PESTAÑAS ---
+    tabButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            const tabId = button.getAttribute('data-tab');
+            
+            tabButtons.forEach(btn => btn.classList.remove('active'));
+            tabContents.forEach(content => content.classList.remove('active'));
+            
+            button.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+            
+            // Inicializar o refrescar vistas específicas
+            if (tabId === 'stats') updateStats();
+            if (tabId === 'progress') updateProgressUI();
+            if (tabId === 'live-game') updateLiveGameUI();
+            if (tabId === 'games') updateGameFormUI();
         });
+    });
+
+    // --- GESTIÓN DE JUGADORES ---
+    playerForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const playerName = document.getElementById('player-name').value.trim();
         
-        // Gestión de jugadores
-        const playerForm = document.getElementById('player-form');
-        const playersTable = document.getElementById('players-table').querySelector('tbody');
-        
-        playerForm.addEventListener('submit', function(e) {
-            e.preventDefault();
+        if (playerName) {
+            const newPlayer = {
+                id: Date.now(),
+                name: playerName,
+                gamesPlayed: 0,
+                gamesWon: 0,
+                gamesLost: 0,
+                average: 0,
+                individualPoints: 0,
+                teamPoints: 0,
+                totalPoints: 0
+            };
             
-            const playerName = document.getElementById('player-name').value.trim();
-            
-            if (playerName) {
-                const newPlayer = {
-                    id: Date.now(),
-                    name: playerName,
-                    gamesPlayed: 0,
-                    gamesWon: 0,
-                    gamesLost: 0,
-                    average: 0,
-                    individualPoints: 0,
-                    teamPoints: 0,
-                    totalPoints: 0
-                };
-                
-                players.push(newPlayer);
-                savePlayers();
-                updatePlayersUI();
-                playerForm.reset();
-            }
-        });
-        
-        function updatePlayersUI() {
-            playersTable.innerHTML = '';
-            
-            players.forEach(player => {
-                const row = document.createElement('tr');
-                row.innerHTML = `
-                    <td>${player.name}</td>
-                    <td>${player.gamesPlayed}</td>
-                    <td>${player.gamesWon}</td>
-                    <td>${player.gamesLost}</td>
-                    <td>${player.average.toFixed(2)}%</td>
-                    <td>
-                        <button class="delete-player btn-secondary" data-id="${player.id}">
-                            <i class="fas fa-trash"></i> Eliminar
-                        </button>
-                    </td>
-                `;
-                playersTable.appendChild(row);
-            });
-            
-            // Agregar event listeners para los botones de eliminar
-            document.querySelectorAll('.delete-player').forEach(button => {
-                button.addEventListener('click', function() {
-                    const playerId = parseInt(this.getAttribute('data-id'));
-                    deletePlayer(playerId);
-                });
-            });
-            
-            // Actualizar selects de jugadores
-            updatePlayerSelects();
+            players.push(newPlayer);
+            saveData('dominoPlayers', players);
+            updatePlayersUI();
+            playerForm.reset();
         }
-        
-        function deletePlayer(playerId) {
+    });
+
+    function updatePlayersUI() {
+        playersTable.innerHTML = '';
+        players.forEach(player => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td><strong>${player.name}</strong></td>
+                <td>${player.gamesPlayed}</td>
+                <td><span style="color: var(--success); font-weight:bold;">${player.gamesWon}</span></td>
+                <td><span style="color: var(--secondary); font-weight:bold;">${player.gamesLost}</span></td>
+                <td>${player.average.toFixed(2)}%</td>
+                <td>
+                    <button class="btn-secondary" onclick="deletePlayer(${player.id})" style="padding: 6px 12px; font-size:0.85rem;">
+                        <i class="fas fa-trash"></i> Eliminar
+                    </button>
+                </td>
+            `;
+            playersTable.appendChild(row);
+        });
+        updatePlayerSelects();
+    }
+
+    function deletePlayer(playerId) {
+        if(confirm('¿Seguro que deseas eliminar este jugador? Se perderán sus métricas locales.')) {
             players = players.filter(player => player.id !== playerId);
-            savePlayers();
+            saveData('dominoPlayers', players);
             updatePlayersUI();
         }
-        
-        function updatePlayerSelects() {
-            const playerSelects = [
-                document.getElementById('winning-player'),
-                document.getElementById('selected-player')
-            ];
-            
-            playerSelects.forEach(select => {
-                if (!select) return;
-                
-                const currentValue = select.value;
-                select.innerHTML = '<option value="">Seleccionar jugador</option>';
-                
-                players.forEach(player => {
-                    const option = document.createElement('option');
-                    option.value = player.id;
-                    option.textContent = player.name;
-                    select.appendChild(option);
-                });
-                
-                if (currentValue) {
-                    select.value = currentValue;
-                }
-            });
-        }
-        
-        // Gestión de partidas
-        const gameForm = document.getElementById('game-form');
-        const gamesTable = document.getElementById('games-table').querySelector('tbody');
-        
-        // Configurar cambio de tipo de partida
-        document.getElementById('game-type').addEventListener('change', updateGameFormUI);
-        
-        function updateGameFormUI() {
-            const gameType = document.getElementById('game-type').value;
-            const playersConfig = document.getElementById('players-config');
-            playersConfig.innerHTML = '';
-            
-            if (gameType === 'parejas') {
-                playersConfig.innerHTML = `
-                    <div class="form-group">
-                        <label>Pareja 1:</label>
-                        <div class="player-container">
-                            <div class="player-field">
-                                <label for="team1-player1">Jugador 1:</label>
-                                <select id="team1-player1" required>
-                                    <option value="">Seleccionar jugador</option>
-                                </select>
-                            </div>
-                            <div class="player-field">
-                                <label for="team1-player2">Jugador 2:</label>
-                                <select id="team1-player2" required>
-                                    <option value="">Seleccionar jugador</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label>Pareja 2:</label>
-                        <div class="player-container">
-                            <div class="player-field">
-                                <label for="team2-player1">Jugador 1:</label>
-                                <select id="team2-player1" required>
-                                    <option value="">Seleccionar jugador</option>
-                                </select>
-                            </div>
-                            <div class="player-field">
-                                <label for="team2-player2">Jugador 2:</label>
-                                <select id="team2-player2" required>
-                                    <option value="">Seleccionar jugador</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            } else if (gameType === 'individual') {
-                playersConfig.innerHTML = `
-                    <div class="form-group">
-                        <label>Jugadores:</label>
-                        <div class="player-container">
-                            <div class="player-field">
-                                <label for="player1">Jugador 1:</label>
-                                <select id="player1" required>
-                                    <option value="">Seleccionar jugador</option>
-                                </select>
-                            </div>
-                            <div class="player-field">
-                                <label for="player2">Jugador 2:</label>
-                                <select id="player2" required>
-                                    <option value="">Seleccionar jugador</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            } else if (gameType === 'triples') {
-                playersConfig.innerHTML = `
-                    <div class="form-group">
-                        <label>Jugadores:</label>
-                        <div class="player-container">
-                            <div class="player-field">
-                                <label for="triple-player1">Jugador 1:</label>
-                                <select id="triple-player1" required>
-                                    <option value="">Seleccionar jugador</option>
-                                </select>
-                            </div>
-                            <div class="player-field">
-                                <label for="triple-player2">Jugador 2:</label>
-                                <select id="triple-player2" required>
-                                    <option value="">Seleccionar jugador</option>
-                                </select>
-                            </div>
-                            <div class="player-field">
-                                <label for="triple-player3">Jugador 3:</label>
-                                <select id="triple-player3" required>
-                                    <option value="">Seleccionar jugador</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }
-            
-            // Actualizar selects de jugadores
-            updatePlayerSelectsForGameForm();
-        }
-        
-        function updatePlayerSelectsForGameForm() {
-            const gameType = document.getElementById('game-type').value;
-            const selectIds = [];
-            
-            if (gameType === 'parejas') {
-                selectIds.push('team1-player1', 'team1-player2', 'team2-player1', 'team2-player2');
-            } else if (gameType === 'individual') {
-                selectIds.push('player1', 'player2');
-            } else if (gameType === 'triples') {
-                selectIds.push('triple-player1', 'triple-player2', 'triple-player3');
-            }
-            
-            selectIds.forEach(selectId => {
-                const select = document.getElementById(selectId);
-                if (select) {
-                    const currentValue = select.value;
-                    select.innerHTML = '<option value="">Seleccionar jugador</option>';
-                    
-                    players.forEach(player => {
-                        const option = document.createElement('option');
-                        option.value = player.id;
-                        option.textContent = player.name;
-                        select.appendChild(option);
-                    });
-                    
-                    if (currentValue) {
-                        select.value = currentValue;
-                    }
-                }
-            });
-        }
-        
-        gameForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            const gameType = document.getElementById('game-type').value;
-            const gameDate = document.getElementById('game-date').value;
-            const winningPlayerId = parseInt(document.getElementById('winning-player').value);
-            const gamePoints = parseInt(document.getElementById('game-points').value);
-            
-            let playerIds = [];
-            
-            if (gameType === 'parejas') {
-                const team1Player1 = parseInt(document.getElementById('team1-player1').value);
-                const team1Player2 = parseInt(document.getElementById('team1-player2').value);
-                const team2Player1 = parseInt(document.getElementById('team2-player1').value);
-                const team2Player2 = parseInt(document.getElementById('team2-player2').value);
-                
-                playerIds = [team1Player1, team1Player2, team2Player1, team2Player2];
-            } else if (gameType === 'individual') {
-                const player1 = parseInt(document.getElementById('player1').value);
-                const player2 = parseInt(document.getElementById('player2').value);
-                
-                playerIds = [player1, player2];
-            } else if (gameType === 'triples') {
-                const player1 = parseInt(document.getElementById('triple-player1').value);
-                const player2 = parseInt(document.getElementById('triple-player2').value);
-                const player3 = parseInt(document.getElementById('triple-player3').value);
-                
-                playerIds = [player1, player2, player3];
-            }
-            
-            // Validar que todos los jugadores sean diferentes
-            const uniquePlayers = new Set(playerIds);
-            if (uniquePlayers.size !== playerIds.length) {
-                alert('Debe seleccionar jugadores diferentes');
-                return;
-            }
-            
-            const newGame = {
-                id: Date.now(),
-                date: gameDate,
-                type: gameType,
-                playerIds: playerIds,
-                winningPlayerId: winningPlayerId,
-                points: gamePoints
-            };
-            
-            games.push(newGame);
-            saveGames();
-            updateGameStats(newGame);
-            updateGamesUI();
-            gameForm.reset();
-        });
-        
-        function updateGamesUI() {
-            gamesTable.innerHTML = '';
-            
-            games.forEach(game => {
-                let playersList = '';
-                
-                game.playerIds.forEach(playerId => {
-                    const player = players.find(p => p.id === playerId);
-                    if (player) {
-                        playersList += player.name + ', ';
-                    }
-                });
-                
-                // Eliminar la última coma y espacio
-                playersList = playersList.replace(/, $/, '');
-                
-                const winner = players.find(p => p.id === game.winningPlayerId)?.name || 'Desconocido';
-                
-                const row = document.createElement('tr');
-                row.innerHTML = `
-                    <td>${formatDate(game.date)}</td>
-                    <td>${getGameTypeName(game.type)}</td>
-                    <td>${playersList}</td>
-                    <td>${winner}</td>
-                    <td>${game.points}</td>
-                `;
-                gamesTable.appendChild(row);
-            });
-        }
-        
-        function getGameTypeName(type) {
-            switch(type) {
-                case 'parejas': return 'Por Parejas';
-                case 'individual': return 'Individual';
-                case 'triples': return 'Triples';
-                default: return type;
-            }
-        }
-        
-        function updateGameStats(game) {
-            // Para partidas individuales y triples, actualizar estadísticas individuales
-            if (game.type === 'individual' || game.type === 'triples') {
-                game.playerIds.forEach(playerId => {
-                    const won = playerId === game.winningPlayerId;
-                    updatePlayerStats(playerId, won ? game.points : 0, won, false);
-                });
-            } 
-            // Para partidas por parejas, actualizar estadísticas de equipo
-            else if (game.type === 'parejas') {
-                // Asumimos que los primeros dos jugadores son pareja 1 y los siguientes dos son pareja 2
-                const team1Won = [game.playerIds[0], game.playerIds[1]].includes(game.winningPlayerId);
-                
-                // Pareja 1
-                updatePlayerStats(game.playerIds[0], team1Won ? game.points : 0, team1Won, true);
-                updatePlayerStats(game.playerIds[1], team1Won ? game.points : 0, team1Won, true);
-                
-                // Pareja 2
-                updatePlayerStats(game.playerIds[2], team1Won ? 0 : game.points, !team1Won, true);
-                updatePlayerStats(game.playerIds[3], team1Won ? 0 : game.points, !team1Won, true);
-            }
-            
-            savePlayers();
-            updatePlayersUI();
-            updateStats();
-            updateProgressUI();
-        }
-        
-        function updatePlayerStats(playerId, points, won, isTeam) {
-            const player = players.find(p => p.id === playerId);
-            if (!player) return;
-            
-            player.gamesPlayed++;
-            if (won) {
-                player.gamesWon++;
-            } else {
-                player.gamesLost++;
-            }
-            
-            if (isTeam) {
-                player.teamPoints += points;
-            } else {
-                player.individualPoints += points;
-            }
-            
-            player.totalPoints = player.individualPoints + player.teamPoints;
-            player.average = (player.gamesWon / player.gamesPlayed) * 100 || 0;
-        }
-        
-        // Partida en vivo
-        function updateLiveGameUI() {
-            // Configurar botones de tipo de juego
-            document.querySelectorAll('.game-type-btn').forEach(btn => {
-                btn.addEventListener('click', function() {
-                    document.querySelectorAll('.game-type-btn').forEach(b => b.classList.remove('active'));
-                    this.classList.add('active');
-                    
-                    const gameType = this.getAttribute('data-type');
-                    currentGame.type = gameType;
-                    currentGame.players = [];
-                    currentGame.scores = {};
-                    currentGame.hands = [];
-                    
-                    resetGameUI();
-                    setupGameByType(gameType);
-                });
-            });
-            
-            // Configurar evento change para el objetivo del juego
-            document.getElementById('game-target').addEventListener('change', function() {
-                currentGame.target = parseInt(this.value);
-                document.getElementById('target-display').textContent = `Meta: ${currentGame.target} puntos`;
-                checkGameCompletion();
-            });
-            
-            // Configurar botón de guardar partida
-            document.getElementById('save-game-btn').addEventListener('click', saveLiveGame);
-            
-            // Inicializar con el tipo por defecto (parejas)
-            setupGameByType('parejas');
-        }
-        
-        function setupGameByType(gameType) {
-            const playersContainer = document.getElementById('players-container');
-            playersContainer.innerHTML = '';
-            
-            if (gameType === 'parejas') {
-                playersContainer.innerHTML = `
-                    <div class="player-field">
-                        <label for="live-team1-player1">Pareja 1 - Jugador 1:</label>
-                        <select id="live-team1-player1">
-                            <option value="">Seleccionar jugador</option>
-                        </select>
-                    </div>
-                    <div class="player-field">
-                        <label for="live-team1-player2">Pareja 1 - Jugador 2:</label>
-                        <select id="live-team1-player2">
-                            <option value="">Seleccionar jugador</option>
-                        </select>
-                    </div>
-                    <div class="player-field">
-                        <label for="live-team2-player1">Pareja 2 - Jugador 1:</label>
-                        <select id="live-team2-player1">
-                            <option value="">Seleccionar jugador</option>
-                        </select>
-                    </div>
-                    <div class="player-field">
-                        <label for="live-team2-player2">Pareja 2 - Jugador 2:</label>
-                        <select id="live-team2-player2">
-                            <option value="">Seleccionar jugador</option>
-                        </select>
-                    </div>
-                `;
-            } else if (gameType === 'individual') {
-                playersContainer.innerHTML = `
-                    <div class="player-field">
-                        <label for="live-player1">Jugador 1:</label>
-                        <select id="live-player1">
-                            <option value="">Seleccionar jugador</option>
-                        </select>
-                    </div>
-                    <div class="player-field">
-                        <label for="live-player2">Jugador 2:</label>
-                        <select id="live-player2">
-                            <option value="">Seleccionar jugador</option>
-                        </select>
-                    </div>
-                `;
-            } else if (gameType === 'triples') {
-                playersContainer.innerHTML = `
-                    <div class="player-field">
-                        <label for="live-triple1">Jugador 1:</label>
-                        <select id="live-triple1">
-                            <option value="">Seleccionar jugador</option>
-                        </select>
-                    </div>
-                    <div class="player-field">
-                        <label for="live-triple2">Jugador 2:</label>
-                        <select id="live-triple2">
-                            <option value="">Seleccionar jugador</option>
-                        </select>
-                    </div>
-                    <div class="player-field">
-                        <label for="live-triple3">Jugador 3:</label>
-                        <select id="live-triple3">
-                            <option value="">Seleccionar jugador</option>
-                        </select>
-                    </div>
-                `;
-            }
-            
-            // Actualizar selects de jugadores
-            updatePlayerSelectsForLiveGame();
-            
-            // Configurar event listeners para los selectores de jugadores
-            if (gameType === 'parejas') {
-                document.getElementById('live-team1-player1').addEventListener('change', updateLivePlayers);
-                document.getElementById('live-team1-player2').addEventListener('change', updateLivePlayers);
-                document.getElementById('live-team2-player1').addEventListener('change', updateLivePlayers);
-                document.getElementById('live-team2-player2').addEventListener('change', updateLivePlayers);
-            } else if (gameType === 'individual') {
-                document.getElementById('live-player1').addEventListener('change', updateLivePlayers);
-                document.getElementById('live-player2').addEventListener('change', updateLivePlayers);
-            } else if (gameType === 'triples') {
-                document.getElementById('live-triple1').addEventListener('change', updateLivePlayers);
-                document.getElementById('live-triple2').addEventListener('change', updateLivePlayers);
-                document.getElementById('live-triple3').addEventListener('change', updateLivePlayers);
-            }
-            
-            // Configurar inputs para manos
-            setupHandInputs(gameType);
-            
-            // Configurar scoreboards
-            setupScoreboards(gameType);
-            
-            // Actualizar historial de manos
-            updateHandsHistory();
-        }
-        
-        function updatePlayerSelectsForLiveGame() {
-            const gameType = currentGame.type;
-            const selectIds = [];
-            
-            if (gameType === 'parejas') {
-                selectIds.push('live-team1-player1', 'live-team1-player2', 'live-team2-player1', 'live-team2-player2');
-            } else if (gameType === 'individual') {
-                selectIds.push('live-player1', 'live-player2');
-            } else if (gameType === 'triples') {
-                selectIds.push('live-triple1', 'live-triple2', 'live-triple3');
-            }
-            
-            selectIds.forEach(selectId => {
-                const select = document.getElementById(selectId);
-                if (select) {
-                    const currentValue = select.value;
-                    select.innerHTML = '<option value="">Seleccionar jugador</option>';
-                    
-                    players.forEach(player => {
-                        const option = document.createElement('option');
-                        option.value = player.id;
-                        option.textContent = player.name;
-                        select.appendChild(option);
-                    });
-                    
-                    if (currentValue) {
-                        select.value = currentValue;
-                    }
-                }
-            });
-        }
-        
-        function updateLivePlayers() {
-            const gameType = currentGame.type;
-            currentGame.players = [];
-            
-            if (gameType === 'parejas') {
-                const team1Player1 = parseInt(document.getElementById('live-team1-player1').value);
-                const team1Player2 = parseInt(document.getElementById('live-team1-player2').value);
-                const team2Player1 = parseInt(document.getElementById('live-team2-player1').value);
-                const team2Player2 = parseInt(document.getElementById('live-team2-player2').value);
-                
-                if (team1Player1 && team1Player2 && team2Player1 && team2Player2) {
-                    currentGame.players = [
-                        {id: team1Player1, team: 1},
-                        {id: team1Player2, team: 1},
-                        {id: team2Player1, team: 2},
-                        {id: team2Player2, team: 2}
-                    ];
-                    
-                    // Inicializar puntuaciones
-                    currentGame.scores = {1: 0, 2: 0};
-                }
-            } else if (gameType === 'individual') {
-                const player1 = parseInt(document.getElementById('live-player1').value);
-                const player2 = parseInt(document.getElementById('live-player2').value);
-                
-                if (player1 && player2) {
-                    currentGame.players = [
-                        {id: player1, team: 1},
-                        {id: player2, team: 2}
-                    ];
-                    
-                    // Inicializar puntuaciones
-                    currentGame.scores = {1: 0, 2: 0};
-                }
-            } else if (gameType === 'triples') {
-                const player1 = parseInt(document.getElementById('live-triple1').value);
-                const player2 = parseInt(document.getElementById('live-triple2').value);
-                const player3 = parseInt(document.getElementById('live-triple3').value);
-                
-                if (player1 && player2 && player3) {
-                    currentGame.players = [
-                        {id: player1, team: 1},
-                        {id: player2, team: 2},
-                        {id: player3, team: 3}
-                    ];
-                    
-                    // Inicializar puntuaciones
-                    currentGame.scores = {1: 0, 2: 0, 3: 0};
-                }
-            }
-            
-            // Actualizar visualización de jugadores
-            updatePlayersDisplay();
-        }
-        
-        function updatePlayersDisplay() {
-            const scoreboardsContainer = document.getElementById('scoreboards-container');
-            scoreboardsContainer.innerHTML = '';
-            
-            if (currentGame.type === 'parejas') {
-                scoreboardsContainer.innerHTML = `
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
-                        <div class="card">
-                            <h3>Pareja 1 <span class="team-badge">Equipo A</span></h3>
-                            <div id="live-team1-players"></div>
-                            <div class="form-group">
-                                <label>Puntuación Actual: <span id="team1-score" class="score-display">0</span></label>
-                            </div>
-                        </div>
-                        <div class="card">
-                            <h3>Pareja 2 <span class="team-badge">Equipo B</span></h3>
-                            <div id="live-team2-players"></div>
-                            <div class="form-group">
-                                <label>Puntuación Actual: <span id="team2-score" class="score-display">0</span></label>
-                            </div>
-                        </div>
-                    </div>
-                `;
-                
-                // Actualizar nombres de jugadores
-                const team1Players = currentGame.players.filter(p => p.team === 1);
-                const team2Players = currentGame.players.filter(p => p.team === 2);
-                
-                if (team1Players.length === 2) {
-                    const player1 = players.find(p => p.id === team1Players[0].id)?.name || 'Desconocido';
-                    const player2 = players.find(p => p.id === team1Players[1].id)?.name || 'Desconocido';
-                    document.getElementById('live-team1-players').innerHTML = `
-                        <div class="player-tag"><i class="fas fa-user"></i> ${player1}</div>
-                        <div class="player-tag"><i class="fas fa-user"></i> ${player2}</div>
-                    `;
-                }
-                
-                if (team2Players.length === 2) {
-                    const player1 = players.find(p => p.id === team2Players[0].id)?.name || 'Desconocido';
-                    const player2 = players.find(p => p.id === team2Players[1].id)?.name || 'Desconocido';
-                    document.getElementById('live-team2-players').innerHTML = `
-                        <div class="player-tag"><i class="fas fa-user"></i> ${player1}</div>
-                        <div class="player-tag"><i class="fas fa-user"></i> ${player2}</div>
-                    `;
-                }
-            } else {
-                // Para individual y triples
-                let scoreboardsHTML = '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">';
-                
-                currentGame.players.forEach(player => {
-                    const playerName = players.find(p => p.id === player.id)?.name || 'Desconocido';
-                    scoreboardsHTML += `
-                        <div class="card">
-                            <h3>Jugador ${player.team} <span class="team-badge">${playerName}</span></h3>
-                            <div class="form-group">
-                                <label>Puntuación Actual: <span id="player${player.team}-score" class="score-display">0</span></label>
-                            </div>
-                        </div>
-                    `;
-                });
-                
-                scoreboardsHTML += '</div>';
-                scoreboardsContainer.innerHTML = scoreboardsHTML;
-            }
-        }
-        
-        function setupHandInputs(gameType) {
-            const handInputs = document.getElementById('hand-inputs');
-            handInputs.innerHTML = '';
-            
-            if (gameType === 'parejas') {
-                handInputs.innerHTML = `
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
-                        <div class="form-group">
-                            <label for="hand-team1">Puntos Pareja 1:</label>
-                            <input type="number" id="hand-team1" min="0" value="0">
-                        </div>
-                        <div class="form-group">
-                            <label for="hand-team2">Puntos Pareja 2:</label>
-                            <input type="number" id="hand-team2" min="0" value="0">
-                        </div>
-                    </div>
-                `;
-            } else if (gameType === 'individual') {
-                handInputs.innerHTML = `
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
-                        <div class="form-group">
-                            <label for="hand-player1">Puntos Jugador 1:</label>
-                            <input type="number" id="hand-player1" min="0" value="0">
-                        </div>
-                        <div class="form-group">
-                            <label for="hand-player2">Puntos Jugador 2:</label>
-                            <input type="number" id="hand-player2" min="0" value="0">
-                        </div>
-                    </div>
-                `;
-            } else if (gameType === 'triples') {
-                handInputs.innerHTML = `
-                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px;">
-                        <div class="form-group">
-                            <label for="hand-triple1">Puntos Jugador 1:</label>
-                            <input type="number" id="hand-triple1" min="0" value="0">
-                        </div>
-                        <div class="form-group">
-                            <label for="hand-triple2">Puntos Jugador 2:</label>
-                            <input type="number" id="hand-triple2" min="0" value="0">
-                        </div>
-                        <div class="form-group">
-                            <label for="hand-triple3">Puntos Jugador 3:</label>
-                            <input type="number" id="hand-triple3" min="0, 0">
-                        </div>
-                    </div>
-                `;
-            }
-        }
-        
-        function setupScoreboards(gameType) {
-            const handsHeader = document.getElementById('hands-header');
-            
-            if (gameType === 'parejas') {
-                handsHeader.innerHTML = `
-                    <div>Mano</div>
-                    <div>Pareja 1 (mano)</div>
-                    <div>Pareja 1 (total)</div>
-                    <div>Pareja 2 (mano)</div>
-                    <div>Pareja 2 (total)</div>
-                    <div>Acciones</div>
-                `;
-            } else if (gameType === 'individual') {
-                handsHeader.innerHTML = `
-                    <div>Mano</div>
-                    <div>Jugador 1 (mano)</div>
-                    <div>Jugador 1 (total)</div>
-                    <div>Jugador 2 (mano)</div>
-                    <div>Jugador 2 (total)</div>
-                    <div>Acciones</div>
-                `;
-            } else if (gameType === 'triples') {
-                handsHeader.innerHTML = `
-                    <div>Mano</div>
-                    <div>Jugador 1 (mano)</div>
-                    <div>Jugador 1 (total)</div>
-                    <div>Jugador 2 (mano)</div>
-                    <div>Jugador 2 (total)</div>
-                    <div>Jugador 3 (mano)</div>
-                    <div>Jugador 3 (total)</div>
-                    <div>Acciones</div>
-                `;
-            }
-        }
-        
-        function addHand() {
-            if (currentGame.players.length === 0) {
-                alert('Debes seleccionar los jugadores primero');
-                return;
-            }
-            
-            if (currentGame.completed) {
-                alert('La partida ya ha terminado. Reinicia para comenzar una nueva.');
-                return;
-            }
-            
-            let points = {};
-            
-            if (currentGame.type === 'parejas') {
-                const team1Points = parseInt(document.getElementById('hand-team1').value) || 0;
-                const team2Points = parseInt(document.getElementById('hand-team2').value) || 0;
-                
-                points = {1: team1Points, 2: team2Points};
-            } else if (currentGame.type === 'individual') {
-                const player1Points = parseInt(document.getElementById('hand-player1').value) || 0;
-                const player2Points = parseInt(document.getElementById('hand-player2').value) || 0;
-                
-                points = {1: player1Points, 2: player2Points};
-            } else if (currentGame.type === 'triples') {
-                const player1Points = parseInt(document.getElementById('hand-triple1').value) || 0;
-                const player2Points = parseInt(document.getElementById('hand-triple2').value) || 0;
-                const player3Points = parseInt(document.getElementById('hand-triple3').value) || 0;
-                
-                points = {1: player1Points, 2: player2Points, 3: player3Points};
-            }
-            
-            // Validar que al menos un jugador tenga puntos
-            const hasPoints = Object.values(points).some(p => p > 0);
-            if (!hasPoints) {
-                alert('Debe ingresar puntos para al menos un jugador/equipo');
-                return;
-            }
-            
-            // Agregar la mano al historial
-            const hand = {
-                id: Date.now(),
-                points: points,
-                totals: {}
-            };
-            
-            // Actualizar puntuaciones totales
-            Object.keys(points).forEach(team => {
-                currentGame.scores[team] = (currentGame.scores[team] || 0) + points[team];
-                hand.totals[team] = currentGame.scores[team];
-            });
-            
-            currentGame.hands.push(hand);
-            
-            // Actualizar la UI
-            updateScoresDisplay();
-            
-            // Limpiar campos
-            resetHandInputs();
-            
-            // Actualizar historial de manos
-            updateHandsHistory();
-            
-            // Verificar si se alcanzó la meta
-            checkGameCompletion();
-        }
-        
-        function updateScoresDisplay() {
-            if (currentGame.type === 'parejas') {
-                document.getElementById('team1-score').textContent = currentGame.scores[1] || 0;
-                document.getElementById('team2-score').textContent = currentGame.scores[2] || 0;
-            } else {
-                currentGame.players.forEach(player => {
-                    const scoreElement = document.getElementById(`player${player.team}-score`);
-                    if (scoreElement) {
-                        scoreElement.textContent = currentGame.scores[player.team] || 0;
-                    }
-                });
-            }
-        }
-        
-        function resetHandInputs() {
-            if (currentGame.type === 'parejas') {
-                document.getElementById('hand-team1').value = '0';
-                document.getElementById('hand-team2').value = '0';
-            } else if (currentGame.type === 'individual') {
-                document.getElementById('hand-player1').value = '0';
-                document.getElementById('hand-player2').value = '0';
-            } else if (currentGame.type === 'triples') {
-                document.getElementById('hand-triple1').value = '0';
-                document.getElementById('hand-triple2').value = '0';
-                document.getElementById('hand-triple3').value = '0';
-            }
-        }
-        
-        function updateHandsHistory() {
-            const handsContainer = document.getElementById('hands-container');
-            handsContainer.innerHTML = '';
-            
-            currentGame.hands.forEach((hand, index) => {
-                const handRow = document.createElement('div');
-                handRow.className = 'hand-row';
-                if (index === currentGame.hands.length - 1) {
-                    handRow.classList.add('hand-total');
-                }
-                
-                let handHTML = `<div>${index + 1}</div>`;
-                
-                // Agregar puntos para cada equipo/jugador
-                Object.keys(hand.points).sort().forEach(team => {
-                    handHTML += `<div>${hand.points[team]}</div>`;
-                    handHTML += `<div>${hand.totals[team]}</div>`;
-                });
-                
-                handHTML += `
-                    <div>
-                        <button class="btn-secondary" onclick="deleteHand(${hand.id})">
-                            <i class="fas fa-trash"></i>
-                        </button>
-                    </div>
-                `;
-                
-                handRow.innerHTML = handHTML;
-                handsContainer.appendChild(handRow);
-            });
-            
-            // Agregar fila de totales finales si hay manos
-            if (currentGame.hands.length > 0) {
-                const totalRow = document.createElement('div');
-                totalRow.className = 'hand-row hand-total';
-                
-                let totalHTML = `<div><strong>TOTAL</strong></div>`;
-                
-                // Calcular totales
-                const totalPoints = {};
-                Object.keys(currentGame.scores).forEach(team => {
-                    totalPoints[team] = currentGame.hands.reduce((sum, hand) => sum + (hand.points[team] || 0), 0);
-                });
-                
-                // Agregar totales para cada equipo/jugador
-                Object.keys(totalPoints).sort().forEach(team => {
-                    totalHTML += `<div><strong>${totalPoints[team]}</strong></div>`;
-                    totalHTML += `<div><strong>${currentGame.scores[team]}</strong></div>`;
-                });
-                
-                totalHTML += `<div></div>`;
-                
-                totalRow.innerHTML = totalHTML;
-                handsContainer.appendChild(totalRow);
-            }
-        }
-        
-        function deleteHand(handId) {
-            if (currentGame.completed) {
-                alert('No puedes modificar las manos de una partida terminada');
-                return;
-            }
-            
-            const handIndex = currentGame.hands.findIndex(h => h.id === handId);
-            if (handIndex === -1) return;
-            
-            const hand = currentGame.hands[handIndex];
-            
-            // Restar puntos
-            Object.keys(hand.points).forEach(team => {
-                currentGame.scores[team] -= hand.points[team];
-            });
-            
-            // Eliminar mano
-            currentGame.hands.splice(handIndex, 1);
-            
-            // Recalcular totales para las manos restantes
-            if (currentGame.hands.length > 0) {
-                // Reiniciar puntuaciones
-                Object.keys(currentGame.scores).forEach(team => {
-                    currentGame.scores[team] = 0;
-                });
-                
-                // Recalcular
-                currentGame.hands.forEach(h => {
-                    Object.keys(h.points).forEach(team => {
-                        currentGame.scores[team] += h.points[team];
-                        h.totals[team] = currentGame.scores[team];
-                    });
-                });
-            } else {
-                // Si no hay manos, reiniciar puntuaciones
-                Object.keys(currentGame.scores).forEach(team => {
-                    currentGame.scores[team] = 0;
-                });
-            }
-            
-            // Actualizar UI
-            updateScoresDisplay();
-            updateHandsHistory();
-            checkGameCompletion();
-        }
-        
-        function checkGameCompletion() {
-            let gameCompleted = false;
-            let winningTeam = null;
-            
-            // Verificar si algún equipo/jugador alcanzó la meta
-            Object.keys(currentGame.scores).forEach(team => {
-                if (currentGame.scores[team] >= currentGame.target) {
-                    gameCompleted = true;
-                    winningTeam = team;
-                }
-            });
-            
-            if (gameCompleted) {
-                currentGame.completed = true;
-                const gameResult = document.getElementById('game-result');
-                const winningMessage = document.getElementById('winning-message');
-                
-                if (currentGame.type === 'parejas') {
-                    winningMessage.textContent = `¡La Pareja ${winningTeam} ha ganado la partida con ${currentGame.scores[winningTeam]} puntos!`;
-                } else {
-                    const winningPlayer = currentGame.players.find(p => p.team == winningTeam);
-                    const playerName = players.find(p => p.id === winningPlayer.id)?.name || 'Desconocido';
-                    winningMessage.textContent = `¡${playerName} ha ganado la partida con ${currentGame.scores[winningTeam]} puntos!`;
-                }
-                
-                gameResult.style.display = 'block';
-            } else {
-                currentGame.completed = false;
-                document.getElementById('game-result').style.display = 'none';
-            }
-        }
-        
-        function saveLiveGame() {
-            if (!currentGame.completed) {
-                alert('La partida no ha terminado todavía');
-                return;
-            }
-            
-            if (currentGame.players.length === 0) {
-                alert('Debes seleccionar los jugadores primero');
-                return;
-            }
-            
-            // Encontrar el equipo/jugador ganador
-            let winningTeam = null;
-            Object.keys(currentGame.scores).forEach(team => {
-                if (currentGame.scores[team] >= currentGame.target) {
-                    winningTeam = team;
-                }
-            });
-            
-            if (!winningTeam) {
-                alert('Error: No se pudo determinar el ganador');
-                return;
-            }
-            
-            // Para partidas por parejas, necesitamos encontrar el ID del jugador ganador
-            let winningPlayerId = null;
-            if (currentGame.type === 'parejas') {
-                // Para partidas por parejas, elegimos el primer jugador del equipo ganador
-                const winningPlayer = currentGame.players.find(p => p.team == winningTeam);
-                winningPlayerId = winningPlayer.id;
-            } else {
-                // Para individual y triples, el equipo es el jugador
-                const winningPlayer = currentGame.players.find(p => p.team == winningTeam);
-                winningPlayerId = winningPlayer.id;
-            }
-            
-            const newGame = {
-                id: Date.now(),
-                date: new Date().toISOString().split('T')[0],
-                type: currentGame.type,
-                playerIds: currentGame.players.map(p => p.id),
-                winningPlayerId: winningPlayerId,
-                points: currentGame.scores[winningTeam],
-                hands: currentGame.hands
-            };
-            
-            games.push(newGame);
-            saveGames();
-            
-            // ACTUALIZACIÓN CRÍTICA: Actualizar estadísticas de jugadores
-            updateGameStats(newGame);
-            
-            // ACTUALIZACIÓN: Forzar actualización de todas las UI necesarias
-            updatePlayersUI();
-            updateGamesUI();
-            updateStats();
-            updateProgressUI();
-            
-            // ACTUALIZACIÓN: También actualizar formularios de selección
-            updatePlayerSelects();
-            updatePlayerSelectsForGameForm();
-            updatePlayerSelectsForLiveGame();
+    }
 
-            alert('Partida guardada correctamente');
+    function updatePlayerSelects() {
+        const selects = [
+            document.getElementById('winning-player'),
+            document.getElementById('selected-player')
+        ];
+        
+        selects.forEach(select => {
+            if (!select) return;
+            const currentValue = select.value;
+            select.innerHTML = '<option value="">Seleccionar jugador</option>';
+            players.forEach(player => {
+                const option = document.createElement('option');
+                option.value = player.id;
+                option.textContent = player.name;
+                select.appendChild(option);
+            });
+            select.value = currentValue;
+        });
+    }
+
+    // --- REGISTRO MANUAL DE PARTIDAS HISTÓRICAS ---
+    document.getElementById('game-type').addEventListener('change', updateGameFormUI);
+
+    function updateGameFormUI() {
+        const gameType = document.getElementById('game-type').value;
+        const playersConfig = document.getElementById('players-config');
+        playersConfig.innerHTML = '';
+        
+        if (gameType === 'parejas') {
+            playersConfig.innerHTML = `
+                <div class="form-group">
+                    <label>Pareja 1:</label>
+                    <div class="player-container">
+                        <select id="h-t1p1" required><option value="">Jugador 1</option></select>
+                        <select id="h-t1p2" required><option value="">Jugador 2</option></select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Pareja 2:</label>
+                    <div class="player-container">
+                        <select id="h-t2p1" required><option value="">Jugador 1</option></select>
+                        <select id="h-t2p2" required><option value="">Jugador 2</option></select>
+                    </div>
+                </div>`;
+        } else if (gameType === 'individual') {
+            playersConfig.innerHTML = `
+                <div class="form-group">
+                    <label>Contendientes:</label>
+                    <div class="player-container">
+                        <select id="h-ind1" required><option value="">Jugador 1</option></select>
+                        <select id="h-ind2" required><option value="">Jugador 2</option></select>
+                    </div>
+                </div>`;
+        } else if (gameType === 'triples') {
+            playersConfig.innerHTML = `
+                <div class="form-group">
+                    <label>Contendientes (3 jugadores):</label>
+                    <div class="player-container" style="grid-template-columns: repeat(3, 1fr);">
+                        <select id="h-trip1" required><option value="">Jugador 1</option></select>
+                        <select id="h-trip2" required><option value="">Jugador 2</option></select>
+                        <select id="h-trip3" required><option value="">Jugador 3</option></select>
+                    </div>
+                </div>`;
+        }
+        
+        // Poblar selects recién creados con los jugadores existentes
+        playersConfig.querySelectorAll('select').forEach(select => {
+            players.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.id; opt.textContent = p.name;
+                select.appendChild(opt);
+            });
+            // Escuchar cambios para actualizar dinámicamente el combo de "Jugador Ganador"
+            select.addEventListener('change', populateManualWinnerSelect);
+        });
+    }
+
+    function populateManualWinnerSelect() {
+        const winnerSelect = document.getElementById('winning-player');
+        winnerSelect.innerHTML = '<option value="">Seleccionar ganador</option>';
+        const activeSelects = document.getElementById('players-config').querySelectorAll('select');
+        
+        let addedIds = new Set();
+        activeSelects.forEach(sel => {
+            if(sel.value && !addedIds.has(sel.value)) {
+                addedIds.add(sel.value);
+                const player = players.find(p => p.id == sel.value);
+                if(player) {
+                    const opt = document.createElement('option');
+                    opt.value = player.id; opt.textContent = player.name;
+                    winnerSelect.appendChild(opt);
+                }
+            }
+        });
+    }
+
+    gameForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const date = document.getElementById('game-date').value;
+        const type = document.getElementById('game-type').value;
+        const winnerId = parseInt(document.getElementById('winning-player').value);
+        const points = parseInt(document.getElementById('game-points').value);
+        
+        const activeSelects = Array.from(document.getElementById('players-config').querySelectorAll('select')).map(s => parseInt(s.value));
+        
+        if (new Set(activeSelects).size !== activeSelects.length) {
+            alert("Error: No puedes duplicar un mismo jugador en la partida.");
+            return;
+        }
+
+        const involvedPlayers = activeSelects.map(id => players.find(p => p.id === id));
+        const winner = players.find(p => p.id === winnerId);
+
+        // Estructurar el registro de guardado
+        const gameRecord = {
+            id: Date.now(),
+            date: date,
+            type: type,
+            playerNames: involvedPlayers.map(p => p.name).join(' vs '),
+            winnerName: winner.name,
+            points: points,
+            rawInvolvedIds: activeSelects,
+            winnerId: winnerId
+        };
+
+        games.push(gameRecord);
+        saveData('dominoGames', games);
+        processGlobalStats(type, activeSelects, winnerId, points);
+        
+        gameForm.reset();
+        updateGameFormUI();
+        updateGamesHistoryTable();
+        updatePlayersUI();
+        alert('¡Partida manual guardada exitosamente!');
+    });
+
+    function updateGamesHistoryTable() {
+        gamesTable.innerHTML = '';
+        [...games].reverse().forEach(game => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${game.date}</td>
+                <td><span class="team-badge" style="background:${game.type==='parejas'?'var(--primary)':'var(--accent)'}">${game.type.toUpperCase()}</span></td>
+                <td>${game.playerNames}</td>
+                <td><i class="fas fa-crown" style="color:var(--accent)"></i> <strong>${game.winnerName}</strong></td>
+                <td><strong>${game.points} pts</strong></td>
+            `;
+            gamesTable.appendChild(row);
+        });
+    }
+
+    // --- MÓDULO INTERACTIVO: PARTIDA EN VIVO ---
+    const liveGameTypeBtns = document.querySelectorAll('.game-type-btn');
+    const liveTargetSelect = document.getElementById('game-target');
+    const targetDisplay = document.getElementById('target-display');
+
+    liveGameTypeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (currentGame.hands.length > 0 && !currentGame.completed) {
+                if(!confirm("Hay una partida en curso. Cambiar de tipo reiniciará la mesa actual. ¿Proceder?")) return;
+            }
+            liveGameTypeBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentGame.type = btn.getAttribute('data-type');
             resetGame();
+        });
+    });
+
+    liveTargetSelect.addEventListener('change', (e) => {
+        currentGame.target = parseInt(e.target.value);
+        targetDisplay.textContent = `Meta: ${currentGame.target} puntos`;
+        checkLiveGameStatus();
+    });
+
+    function updateLiveGameUI() {
+        targetDisplay.textContent = `Meta: ${currentGame.target} puntos`;
+        const container = document.getElementById('players-container');
+        container.innerHTML = '';
+
+        if (currentGame.type === 'parejas') {
+            container.innerHTML = `
+                <div class="player-field"><label>Pareja A - Jugador 1:</label><select id="lg-p1" onchange="syncLivePlayers()"></select></div>
+                <div class="player-field"><label>Pareja A - Jugador 2:</label><select id="lg-p2" onchange="syncLivePlayers()"></select></div>
+                <div class="player-field"><label>Pareja B - Jugador 1:</label><select id="lg-p3" onchange="syncLivePlayers()"></select></div>
+                <div class="player-field"><label>Pareja B - Jugador 2:</label><select id="lg-p4" onchange="syncLivePlayers()"></select></div>`;
+        } else if (currentGame.type === 'individual') {
+            container.innerHTML = `
+                <div class="player-field"><label>Jugador Individual A:</label><select id="lg-p1" onchange="syncLivePlayers()"></select></div>
+                <div class="player-field"><label>Jugador Individual B:</label><select id="lg-p2" onchange="syncLivePlayers()"></select></div>`;
+        } else if (currentGame.type === 'triples') {
+            container.innerHTML = `
+                <div class="player-field"><label>Jugador A:</label><select id="lg-p1" onchange="syncLivePlayers()"></select></div>
+                <div class="player-field"><label>Jugador B:</label><select id="lg-p2" onchange="syncLivePlayers()"></select></div>
+                <div class="player-field"><label>Jugador C:</label><select id="lg-p3" onchange="syncLivePlayers()"></select></div>`;
         }
-        
-        function resetGameUI() {
-            document.getElementById('team1-score').textContent = '0';
-            document.getElementById('team2-score').textContent = '0';
-            document.getElementById('game-result').style.display = 'none';
-            resetHandInputs();
-            
-            // Limpiar selecciones de jugadores
-            const playersContainer = document.getElementById('players-container');
-            const inputs = playersContainer.querySelectorAll('select');
-            inputs.forEach(input => {
-                input.value = '';
+
+        container.querySelectorAll('select').forEach((select, index) => {
+            select.innerHTML = '<option value="">Elegir Jugador</option>';
+            players.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.id; opt.textContent = p.name;
+                select.appendChild(opt);
             });
-            
-            updateHandsHistory();
-        }
+            if(currentGame.players[index]) select.value = currentGame.players[index];
+        });
+
+        renderScoreboards();
+        renderHandsHistory();
+    }
+
+    function syncLivePlayers() {
+        const selects = document.getElementById('players-container').querySelectorAll('select');
+        currentGame.players = Array.from(selects).map(s => parseInt(s.value) || null);
         
-        function resetGame() {
-            currentGame.players = [];
-            currentGame.scores = {};
-            currentGame.completed = false;
-            currentGame.hands = [];
-            
-            resetGameUI();
+        // Inicializar anotadores si están listos
+        if(!currentGame.players.includes(null)) {
+            renderScoreboards();
+            renderHandInputsUI();
         }
-        
-        // Estadísticas
-        function updateStats() {
-            updateIndividualStats();
-            updateTeamStats();
-            updatePointsStats();
+    }
+
+    function renderScoreboards() {
+        const sbContainer = document.getElementById('scoreboards-container');
+        sbContainer.innerHTML = '';
+
+        if(currentGame.players.includes(null) || currentGame.players.length === 0) {
+            sbContainer.innerHTML = `<p style="text-align:center; color: var(--dark); padding:10px;">Configure todos los jugadores para activar la pizarra de anotaciones.</p>`;
+            return;
         }
+
+        const grid = document.createElement('div');
+        grid.className = 'stats-grid';
+
+        const teams = getTeamStructures();
+        teams.forEach(team => {
+            const card = document.createElement('div');
+            card.className = 'stat-card';
+            card.style.textAlign = 'center';
+            
+            const score = currentGame.scores[team.id] || 0;
+            card.innerHTML = `
+                <h3><i class="fas fa-shield-alt"></i> ${team.name}</h3>
+                <div class="score-display" style="font-size:3.5rem; color:var(--secondary); margin:15px 0;">${score}</div>
+                <p style="font-size:0.9rem; color:#666;">Meta: ${currentGame.target} pts</p>
+            `;
+            grid.appendChild(card);
+        });
+
+        sbContainer.appendChild(grid);
+    }
+
+    function renderHandInputsUI() {
+        const inputContainer = document.getElementById('hand-inputs');
+        inputContainer.innerHTML = '';
+        const teams = getTeamStructures();
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'player-container';
         
-        function updateIndividualStats() {
-            const individualStats = document.getElementById('individual-stats').querySelector('tbody');
-            individualStats.innerHTML = '';
+        teams.forEach(team => {
+            wrapper.innerHTML += `
+                <div class="player-field">
+                    <label>Puntos anotados por ${team.name}:</label>
+                    <input type="number" id="input-score-${team.id}" class="target-input" min="0" value="0" style="width:100%;">
+                </div>`;
+        });
+        inputContainer.appendChild(wrapper);
+    }
+
+    function getTeamStructures() {
+        if(currentGame.players.includes(null) || currentGame.players.length === 0) return [];
+        
+        const pObjects = currentGame.players.map(id => players.find(p => p.id === id) || {name: 'Desconocido'});
+        
+        if (currentGame.type === 'parejas') {
+            return [
+                { id: 'T1', name: `Pareja A (${pObjects[0].name} / ${pObjects[1].name})`, playerIds: [currentGame.players[0], currentGame.players[1]] },
+                { id: 'T2', name: `Pareja B (${pObjects[2].name} / ${pObjects[3].name})`, playerIds: [currentGame.players[2], currentGame.players[3]] }
+            ];
+        } else if (currentGame.type === 'individual') {
+            return [
+                { id: 'I1', name: pObjects[0].name, playerIds: [currentGame.players[0]] },
+                { id: 'I2', name: pObjects[1].name, playerIds: [currentGame.players[1]] }
+            ];
+        } else { // Triples
+            return [
+                { id: 'R1', name: pObjects[0].name, playerIds: [currentGame.players[0]] },
+                { id: 'R2', name: pObjects[1].name, playerIds: [currentGame.players[1]] },
+                { id: 'R3', name: pObjects[2].name, playerIds: [currentGame.players[2]] }
+            ];
+        }
+    }
+
+    function addHand() {
+        if(currentGame.players.includes(null) || currentGame.players.length === 0 || currentGame.completed) {
+            alert("No hay una mesa activa configurada o el juego ya concluyó.");
+            return;
+        }
+
+        const teams = getTeamStructures();
+        let currentHandScores = {};
+        let totalHandPoints = 0;
+
+        // Leer datos ingresados
+        for(let team of teams) {
+            const val = parseInt(document.getElementById(`input-score-${team.id}`).value) || 0;
+            if(val < 0) { alert("Los puntos no pueden ser negativos"); return; }
+            if(val > 0) totalHandPoints += val;
+            currentHandScores[team.id] = val;
+        }
+
+        if(totalHandPoints === 0) {
+            alert("Por favor ingrese los puntos de la mano para el bando ganador.");
+            return;
+        }
+
+        // Registrar e indexar puntuaciones agregadas
+        currentGame.hands.push(currentHandScores);
+        
+        // Sumar al global de la partida
+        teams.forEach(t => {
+            currentGame.scores[t.id] = (currentGame.scores[t.id] || 0) + currentHandScores[t.id];
+        });
+
+        renderScoreboards();
+        renderHandsHistory();
+        renderHandInputsUI(); // Limpiar inputs
+        checkLiveGameStatus();
+    }
+
+    function renderHandsHistory() {
+        const header = document.getElementById('hands-header');
+        const container = document.getElementById('hands-container');
+        container.innerHTML = '';
+        
+        const teams = getTeamStructures();
+        if(teams.length === 0) return;
+
+        // Configurar rejilla dinámica según número de bandos
+        const gridColumns = `50px repeat(${teams.length}, 1fr) ${currentGame.type === 'parejas' ? '1fr' : ''}`;
+        header.style.gridTemplateColumns = gridColumns;
+        
+        header.innerHTML = `<div>Mano</div>`;
+        teams.forEach(t => {
+            header.innerHTML += `<div>${currentGame.type === 'parejas' ? t.id : t.name}</div>`;
+        });
+
+        currentGame.hands.forEach((hand, idx) => {
+            const row = document.createElement('div');
+            row.className = 'hand-row';
+            row.style.gridTemplateColumns = gridColumns;
+            row.innerHTML = `<div>#${idx + 1}</div>`;
             
-            // Ordenar jugadores por promedio
-            const sortedPlayers = [...players].sort((a, b) => b.average - a.average);
-            
-            sortedPlayers.forEach(player => {
-                const row = document.createElement('tr');
-                row.innerHTML = `
-                    <td>${player.name}</td>
-                    <td>${player.gamesWon}</td>
-                    <td>${player.gamesLost}</td>
-                    <td>${player.average.toFixed(2)}%</td>
-                `;
-                individualStats.appendChild(row);
+            teams.forEach(t => {
+                row.innerHTML += `<div>${hand[t.id] || 0}</div>`;
             });
+            container.appendChild(row);
+        });
+
+        // Fila final con Totales acumulados
+        if(currentGame.hands.length > 0) {
+            const totalRow = document.createElement('div');
+            totalRow.className = 'hand-row hand-total';
+            totalRow.style.gridTemplateColumns = gridColumns;
+            totalRow.innerHTML = `<div>TOTAL</div>`;
+            teams.forEach(t => {
+                totalRow.innerHTML += `<div>${currentGame.scores[t.id] || 0}</div>`;
+            });
+            container.appendChild(totalRow);
         }
+    }
+
+    function checkLiveGameStatus() {
+        if(currentGame.completed) return;
+
+        const teams = getTeamStructures();
+        let potentialWinners = [];
+
+        teams.forEach(t => {
+            if((currentGame.scores[t.id] || 0) >= currentGame.target) {
+                potentialWinners.push(t);
+            }
+        });
+
+        if(potentialWinners.length > 0) {
+            // Si hay empate por anotación simultánea, gana el puntaje más alto
+            potentialWinners.sort((a,b) => currentGame.scores[b.id] - currentGame.scores[a.id]);
+            const finalWinner = potentialWinners[0];
+
+            currentGame.completed = true;
+            
+            const msgBox = document.getElementById('game-result');
+            const msgText = document.getElementById('winning-message');
+            msgText.innerHTML = `🏆 El bando <strong>${finalWinner.name}</strong> ha alcanzado la meta con <strong>${currentGame.scores[finalWinner.id]} puntos</strong> de un objetivo de ${currentGame.target}.`;
+            msgBox.style.display = 'block';
+
+            // Activar callback del botón de guardado en la Base de Datos local
+            document.getElementById('save-game-btn').onclick = () => {
+                saveLiveGameToHistory(finalWinner);
+            };
+        }
+    }
+
+    function saveLiveGameToHistory(winningTeam) {
+        const teams = getTeamStructures();
+        const dateStr = new Date().toISOString().slice(0, 10);
         
-        function updateTeamStats() {
-            const teamStats = document.getElementById('team-stats').querySelector('tbody');
-            teamStats.innerHTML = '';
+        // Determinar un ID de jugador para mapear como "Ganador Oficial" de la partida
+        // En parejas se atribuye al primer integrante registrado para fines de normalización
+        const primaryWinnerId = winningTeam.playerIds[0];
+        const allPlayersIds = teams.flatMap(t => t.playerIds);
+        const playerNamesStr = teams.map(t => t.name).join(' vs ');
+
+        const gameRecord = {
+            id: Date.now(),
+            date: dateStr,
+            type: currentGame.type,
+            playerNames: playerNamesStr,
+            winnerName: players.find(p => p.id === primaryWinnerId).name,
+            points: currentGame.scores[winningTeam.id],
+            rawInvolvedIds: allPlayersIds,
+            winnerId: primaryWinnerId
+        };
+
+        games.push(gameRecord);
+        saveData('dominoGames', games);
+        
+        // Procesar variables estadísticas
+        processGlobalStats(currentGame.type, allPlayersIds, primaryWinnerId, currentGame.scores[winningTeam.id], winningTeam.playerIds);
+
+        updateGamesHistoryTable();
+        updatePlayersUI();
+        resetGame();
+        
+        alert("¡Mesa finalizada guardada con éxito en el historial histórico!");
+        // Redirigir a pestaña de estadísticas
+        document.querySelector('[data-tab="players"]').click();
+    }
+
+    function resetGame() {
+        currentGame.scores = {};
+        currentGame.hands = [];
+        currentGame.completed = false;
+        
+        document.getElementById('game-result').style.display = 'none';
+        
+        // Restablecer contadores iniciales a cero por bando
+        const teams = getTeamStructures();
+        teams.forEach(t => currentGame.scores[t.id] = 0);
+
+        renderScoreboards();
+        renderHandsHistory();
+        if(!currentGame.players.includes(null) && currentGame.players.length > 0) renderHandInputsUI();
+    }
+
+    // --- PROCESAMIENTO MATEMÁTICO DE ESTADÍSTICAS ---
+    function processGlobalStats(type, allPlayerIds, winnerId, points, winningTeamPlayerIds = []) {
+        
+        // 1. Puntos directos e individuales/parejas
+        allPlayerIds.forEach(id => {
+            const player = players.find(p => p.id === id);
+            if(!player) return;
+
+            player.gamesPlayed += 1;
             
-            // Calcular estadísticas de parejas
-            const teamData = {};
-            
-            games.filter(game => game.type === 'parejas').forEach(game => {
-                // Agrupar jugadores por pareja (asumimos que los primeros dos son una pareja)
-                const team1Key = [game.playerIds[0], game.playerIds[1]].sort().join('-');
-                const team2Key = [game.playerIds[2], game.playerIds[3]].sort().join('-');
-                
-                // Determinar qué pareja ganó
-                const team1Won = [game.playerIds[0], game.playerIds[1]].includes(game.winningPlayerId);
-                
-                // Pareja 1
-                if (!teamData[team1Key]) {
-                    const player1 = players.find(p => p.id === game.playerIds[0]);
-                    const player2 = players.find(p => p.id === game.playerIds[1]);
-                    teamData[team1Key] = {
-                        players: [player1?.name || 'Desconocido', player2?.name || 'Desconocido'],
-                        gamesPlayed: 0,
-                        gamesWon: 0,
-                        gamesLost: 0
-                    };
-                }
-                
-                teamData[team1Key].gamesPlayed++;
-                if (team1Won) {
-                    teamData[team1Key].gamesWon++;
+            // Determinar victoria
+            let isWinner = false;
+            if (type === 'parejas' && winningTeamPlayerIds.length > 0) {
+                isWinner = winningTeamPlayerIds.includes(id);
+            } else {
+                isWinner = (id === winnerId);
+            }
+
+            if(isWinner) {
+                player.gamesWon += 1;
+                if(type === 'parejas') {
+                    player.teamPoints += points;
                 } else {
-                    teamData[team1Key].gamesLost++;
+                    player.individualPoints += points;
                 }
-                
-                // Pareja 2
-                if (!teamData[team2Key]) {
-                    const player1 = players.find(p => p.id === game.playerIds[2]);
-                    const player2 = players.find(p => p.id === game.playerIds[3]);
-                    teamData[team2Key] = {
-                        players: [player1?.name || 'Desconocido', player2?.name || 'Desconocido'],
-                        gamesPlayed: 0,
-                        gamesWon: 0,
-                        gamesLost: 0
-                    };
+            } else {
+                player.gamesLost += 1;
+            }
+
+            player.totalPoints = player.individualPoints + player.teamPoints;
+            player.average = (player.gamesWon / player.gamesPlayed) * 100;
+        });
+
+        saveData('dominoPlayers', players);
+    }
+
+    function updateStats() {
+        const indTableBody = document.getElementById('individual-stats').querySelector('tbody');
+        const teamTableBody = document.getElementById('team-stats').querySelector('tbody');
+        const pointsTableBody = document.getElementById('points-stats').querySelector('tbody');
+
+        // Limpiar
+        indTableBody.innerHTML = '';
+        teamTableBody.innerHTML = '';
+        pointsTableBody.innerHTML = '';
+
+        // A. Ranking Individuales (Filtro por partidas ganadas de forma descendente)
+        const sortedIndividual = [...players].sort((a,b) => b.average - a.average);
+        sortedIndividual.forEach(p => {
+            indTableBody.innerHTML += `
+                <tr>
+                    <td><strong>${p.name}</strong></td>
+                    <td>${p.gamesWon}</td>
+                    <td>${p.gamesLost}</td>
+                    <td><span class="team-badge" style="background:var(--success)">${p.average.toFixed(1)}%</span></td>
+                </tr>`;
+        });
+
+        // B. Recomponer Mejores Parejas desde el Historial Clínico de Partidas
+        let teamMap = {};
+        games.filter(g => g.type === 'parejas').forEach(g => {
+            // El campo playerNames contiene las cadenas descriptivas de parejas estructuradas
+            const splitTeams = g.playerNames.split(' vs '); 
+            if(splitTeams.length === 2) {
+                const tA = splitTeams[0], tB = splitTeams[1];
+                if(!teamMap[tA]) teamMap[tA] = {name: tA, won: 0, lost: 0};
+                if(!teamMap[tB]) teamMap[tB] = {name: tB, won: 0, lost: 0};
+
+                if(g.playerNames.includes(g.winnerName)) {
+                    // Enfoque simplificado por emparejamiento de cadenas
+                    if(tA.includes(g.winnerName)) { teamMap[tA].won++; teamMap[tB].lost++; }
+                    else { teamMap[tB].won++; teamMap[tA].lost++; }
                 }
-                
-                teamData[team2Key].gamesPlayed++;
-                if (!team1Won) {
-                    teamData[team2Key].gamesWon++;
-                } else {
-                    teamData[team2Key].gamesLost++;
-                }
-            });
-            
-            // Convertir a array y ordenar por promedio
-            const teamArray = Object.values(teamData).map(team => ({
-                ...team,
-                average: (team.gamesWon / team.gamesPlayed) * 100 || 0
-            })).sort((a, b) => b.average - a.average);
-            
-            // Mostrar en la tabla
-            teamArray.forEach(team => {
-                const row = document.createElement('tr');
-                row.innerHTML = `
-                    <td>${team.players.join(' & ')}</td>
-                    <td>${team.gamesWon}</td>
-                    <td>${team.gamesLost}</td>
-                    <td>${team.average.toFixed(2)}%</td>
-                `;
-                teamStats.appendChild(row);
-            });
+            }
+        });
+
+        const sortedTeams = Object.values(teamMap).sort((a,b) => {
+            const avgB = b.won / ((b.won + b.lost) || 1);
+            const avgA = a.won / ((a.won + a.lost) || 1);
+            return avgB - avgA;
+        });
+
+        sortedTeams.forEach(t => {
+            const totalG = t.won + t.lost;
+            const avg = (t.won / (totalG || 1)) * 100;
+            teamTableBody.innerHTML += `
+                <tr>
+                    <td><small>${t.name}</small></td>
+                    <td>${t.won}</td>
+                    <td>${t.lost}</td>
+                    <td><strong>${avg.toFixed(1)}%</strong></td>
+                </tr>`;
+        });
+
+        // C. Puntos Acumulados
+        const sortedPoints = [...players].sort((a,b) => b.totalPoints - a.totalPoints);
+        sortedPoints.forEach(p => {
+            pointsTableBody.innerHTML += `
+                <tr>
+                    <td><strong>${p.name}</strong></td>
+                    <td>${p.individualPoints} pts</td>
+                    <td>${p.teamPoints} pts</td>
+                    <td><span style="color:var(--secondary); font-weight:bold;">${p.totalPoints} pts</span></td>
+                </tr>`;
+        });
+    }
+
+    // --- PROGRESO Y LOGROS ---
+    document.getElementById('selected-player').addEventListener('change', updateProgressUI);
+
+    function updateProgressUI() {
+        const id = parseInt(document.getElementById('selected-player').value);
+        const bar = document.getElementById('player-progress');
+        const achievedList = document.getElementById('achieved-milestones');
+        const nextList = document.getElementById('next-milestones');
+
+        achievedList.innerHTML = '';
+        nextList.innerHTML = '';
+
+        if(!id) {
+            bar.style.width = '0%';
+            bar.textContent = '0%';
+            achievedList.innerHTML = '<li>Selecciona un jugador para auditar logros.</li>';
+            return;
         }
-        
-        function updatePointsStats() {
-            const pointsStats = document.getElementById('points-stats').querySelector('tbody');
-            pointsStats.innerHTML = '';
-            
-            // Ordenar jugadores por puntos totales
-            const sortedPlayers = [...players].sort((a, b) => b.totalPoints - a.totalPoints);
-            
-            sortedPlayers.forEach(player => {
-                const row = document.createElement('tr');
-                row.innerHTML = `
-                    <td>${player.name}</td>
-                    <td>${player.individualPoints}</td>
-                    <td>${player.teamPoints}</td>
-                    <td>${player.totalPoints}</td>
-                `;
-                pointsStats.appendChild(row);
-            });
-        }
-        
-        // Progreso y metas
-        function updateProgressUI() {
-            const selectedPlayerId = document.getElementById('selected-player').value;
-            if (!selectedPlayerId) return;
-            
-            const player = players.find(p => p.id === parseInt(selectedPlayerId));
-            if (!player) return;
-            
-            // Actualizar barra de progreso
-            const progressPercent = Math.min(100, (player.totalPoints / 1000) * 100);
-            const progressBar = document.getElementById('player-progress');
-            progressBar.style.width = `${progressPercent}%`;
-            progressBar.textContent = `${Math.round(progressPercent)}%`;
-            
-            // Actualizar metas alcanzadas y próximas
-            const achievedMilestones = document.getElementById('achieved-milestones');
-            const nextMilestones = document.getElementById('next-milestones');
-            
-            achievedMilestones.innerHTML = '';
-            nextMilestones.innerHTML = '';
-            
-            const milestones = [100, 150, 200, 250, 300, 350, 400, 450, 500, 
-                               550, 600, 650, 700, 750, 800, 850, 900, 950, 1000];
-            
-            milestones.forEach(milestone => {
-                if (player.totalPoints >= milestone) {
-                    const li = document.createElement('li');
-                    li.innerHTML = `<i class="fas fa-check" style="color: green;"></i> Meta de ${milestone} puntos alcanzada`;
-                    achievedMilestones.appendChild(li);
-                } else {
-                    const li = document.createElement('li');
-                    li.innerHTML = `<i class="fas fa-arrow-right" style="color: var(--accent);"></i> ${milestone} puntos (faltan ${milestone - player.totalPoints})`;
-                    nextMilestones.appendChild(li);
-                }
-            });
-        }
-        
-        document.getElementById('selected-player').addEventListener('change', updateProgressUI);
-        
-        // Utilidades
-        function formatDate(dateString) {
-            const date = new Date(dateString);
-            return date.toLocaleDateString('es-ES');
-        }
-        
-        function savePlayers() {
-            localStorage.setItem('dominoPlayers', JSON.stringify(players));
-        }
-        
-        function saveGames() {
-            localStorage.setItem('dominoGames', JSON.stringify(games));
-        }
-        
-        // Inicializar la aplicación
-        function initApp() {
-            // Establecer fecha actual por defecto
-            document.getElementById('game-date').valueAsDate = new Date();
-            
-            updatePlayersUI();
-            updateGameFormUI();
-            updateGamesUI();
-            updateStats();
-            
-            // Inicializar partida en vivo
-            updateLiveGameUI();
-        }
-        
-        // Iniciar la aplicación cuando se cargue la página
-        document.addEventListener('DOMContentLoaded', initApp);
-    </script>
-</body>
-</html>
+
+        const player = players.find(p => p.id === id);
+        if(!player) return;
+
+        // Calcular porcentaje hacia el hito de 1,000 puntos totales
+        const targetGoal = 1000;
+        const pct = Math.min((player.totalPoints / targetGoal) * 100, 100);
+        bar.style.width = `${pct}%`;
+        bar.textContent = `${pct.toFixed(1)}% (${player.totalPoints} pts)`;
+
+        // Definición estática de hitos de la liga DominoPro
+        const milestones = [
+            { label: "Primeros Pasos", desc: "Anotar 100 puntos totales", check: player.totalPoints >= 100 },
+            { label: "Jugador de Respeto", desc: "Anotar 250 puntos totales", check: player.totalPoints >= 250 },
+            { label: "Capitán de Mesa", desc: "Anotar 500 puntos totales", check: player.totalPoints >= 500 },
+            { label: "Gran Maestro de la Cuadra", desc: "Anotar 1000 puntos totales", check: player.totalPoints >= 1000 }
+        ];
+
+        milestones.forEach(m => {
+            const li = document.createElement('li');
+            li.style.marginBottom = '10px';
+            if(m.check) {
+                li.innerHTML = `<i class="fas fa-medal" style="color:var(--accent);"></i> <strong>${m.label}</strong>: ${m.desc}`;
+                achievedList.appendChild(li);
+            } else {
+                li.innerHTML = `<i class="far fa-circle" style="color:#aaa;"></i> <strong>${m.label}</strong>: ${m.desc}`;
+                nextList.appendChild(li);
+            }
+        });
+    }
+
+    // --- MÓDULOS AUXILIARES ---
+    function saveData(key, data) {
+        localStorage.setItem(key, JSON.stringify(data));
+    }
+
+    // --- INICIALIZACIÓN INICIAL AL CARGAR APP ---
+    document.addEventListener('DOMContentLoaded', () => {
+        updatePlayersUI();
+        updateGamesHistoryTable();
+        updateGameFormUI();
+    });
+</script>
