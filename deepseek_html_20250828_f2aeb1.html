@@ -1,719 +1,329 @@
-<script>
-    // --- ESTADO DE LA APLICACIÓN Y PERSISTENCIA ---
-    let players = JSON.parse(localStorage.getItem('dominoPlayers')) || [];
-    let games = JSON.parse(localStorage.getItem('dominoGames')) || [];
-    
-    // Estado inicial de la partida en vivo
-    let currentGame = {
-        type: "parejas", 
-        players: [],
-        scores: {},
-        target: 300,
-        completed: false,
-        hands: []
-    };
+# main.py
+import streamlit as st
+import sqlite3
+import pandas as pd
+from datetime import datetime
 
-    // --- ELEMENTOS DEL DOM ---
-    const tabButtons = document.querySelectorAll('.tab-button');
-    const tabContents = document.querySelectorAll('.tab-content');
-    const playersTable = document.getElementById('players-table').querySelector('tbody');
-    const gamesTable = document.getElementById('games-table').querySelector('tbody');
-    const playerForm = document.getElementById('player-form');
-    const gameForm = document.getElementById('game-form');
+DB_NAME = "domino_pro.db"
 
-    // --- ENRUTADOR DE PESTAÑAS ---
-    tabButtons.forEach(button => {
-        button.addEventListener('click', () => {
-            const tabId = button.getAttribute('data-tab');
-            
-            tabButtons.forEach(btn => btn.classList.remove('active'));
-            tabContents.forEach(content => content.classList.remove('active'));
-            
-            button.classList.add('active');
-            document.getElementById(tabId).classList.add('active');
-            
-            // Inicializar o refrescar vistas específicas
-            if (tabId === 'stats') updateStats();
-            if (tabId === 'progress') updateProgressUI();
-            if (tabId === 'live-game') updateLiveGameUI();
-            if (tabId === 'games') updateGameFormUI();
-        });
-    });
+# =============== BASE DE DATOS =====================
+def init_db():
+    with sqlite3.connect(DB_NAME) as conn:
+        c = conn.cursor()
+        c.execute('''CREATE TABLE IF NOT EXISTS jugadores (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        nombre TEXT UNIQUE NOT NULL)''')
+        c.execute('''CREATE TABLE IF NOT EXISTS partidas (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        fecha TEXT DEFAULT CURRENT_TIMESTAMP,
+                        modalidad TEXT NOT NULL,
+                        limite_puntos INTEGER NOT NULL,
+                        j1_id INTEGER, j2_id INTEGER, j3_id INTEGER, j4_id INTEGER,
+                        puntos_p1 INTEGER, puntos_p2 INTEGER, puntos_p3 INTEGER,
+                        ganador_id_or_pareja TEXT,
+                        es_perfecta INTEGER DEFAULT 0)''')
+        conn.commit()
 
-    // --- GESTIÓN DE JUGADORES ---
-    playerForm.addEventListener('submit', function(e) {
-        e.preventDefault();
-        const playerName = document.getElementById('player-name').value.trim();
-        
-        if (playerName) {
-            const newPlayer = {
-                id: Date.now(),
-                name: playerName,
-                gamesPlayed: 0,
-                gamesWon: 0,
-                gamesLost: 0,
-                average: 0,
-                individualPoints: 0,
-                teamPoints: 0,
-                totalPoints: 0
-            };
-            
-            players.push(newPlayer);
-            saveData('dominoPlayers', players);
-            updatePlayersUI();
-            playerForm.reset();
-        }
-    });
+def query_db(sql, params=()):
+    with sqlite3.connect(DB_NAME) as conn:
+        return pd.read_sql_query(sql, conn, params)
 
-    function updatePlayersUI() {
-        playersTable.innerHTML = '';
-        players.forEach(player => {
-            const row = document.createElement('tr');
-            row.innerHTML = `
-                <td><strong>${player.name}</strong></td>
-                <td>${player.gamesPlayed}</td>
-                <td><span style="color: var(--success); font-weight:bold;">${player.gamesWon}</span></td>
-                <td><span style="color: var(--secondary); font-weight:bold;">${player.gamesLost}</span></td>
-                <td>${player.average.toFixed(2)}%</td>
-                <td>
-                    <button class="btn-secondary" onclick="deletePlayer(${player.id})" style="padding: 6px 12px; font-size:0.85rem;">
-                        <i class="fas fa-trash"></i> Eliminar
-                    </button>
-                </td>
-            `;
-            playersTable.appendChild(row);
-        });
-        updatePlayerSelects();
+def insert_db(sql, params=()):
+    with sqlite3.connect(DB_NAME) as conn:
+        c = conn.cursor()
+        try:
+            c.execute(sql, params)
+            conn.commit()
+            return True
+        except sqlite3.IntegrityError:
+            return False
+
+init_db()
+
+# =============== ESTILO CYBERPUNK ==================
+cyber_css = """
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@500;700&display=swap');
+    html, body, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
+        background-color: #12151c !important;
+        color: #e0e6ed !important;
+        font-family: 'Rajdhani', sans-serif !important;
     }
-
-    function deletePlayer(playerId) {
-        if(confirm('¿Seguro que deseas eliminar este jugador? Se perderán sus métricas locales.')) {
-            players = players.filter(player => player.id !== playerId);
-            saveData('dominoPlayers', players);
-            updatePlayersUI();
-        }
+    [data-testid="stSidebar"] {
+        background-color: #161b22 !important;
+        border-right: 2px solid #8a2be2 !important;
+        box-shadow: 0 0 20px rgba(138, 43, 226, 0.3);
     }
-
-    function updatePlayerSelects() {
-        const selects = [
-            document.getElementById('winning-player'),
-            document.getElementById('selected-player')
-        ];
-        
-        selects.forEach(select => {
-            if (!select) return;
-            const currentValue = select.value;
-            select.innerHTML = '<option value="">Seleccionar jugador</option>';
-            players.forEach(player => {
-                const option = document.createElement('option');
-                option.value = player.id;
-                option.textContent = player.name;
-                select.appendChild(option);
-            });
-            select.value = currentValue;
-        });
+    h1, h2, h3 {
+        font-family: 'Orbitron', sans-serif !important;
+        color: #00f0ff !important;
+        text-shadow: 0 0 10px rgba(0,240,255,0.5), 0 0 20px rgba(0,240,255,0.12);
+        letter-spacing: 2px;
     }
-
-    // --- REGISTRO MANUAL DE PARTIDAS HISTÓRICAS ---
-    document.getElementById('game-type').addEventListener('change', updateGameFormUI);
-
-    function updateGameFormUI() {
-        const gameType = document.getElementById('game-type').value;
-        const playersConfig = document.getElementById('players-config');
-        playersConfig.innerHTML = '';
-        
-        if (gameType === 'parejas') {
-            playersConfig.innerHTML = `
-                <div class="form-group">
-                    <label>Pareja 1:</label>
-                    <div class="player-container">
-                        <select id="h-t1p1" required><option value="">Jugador 1</option></select>
-                        <select id="h-t1p2" required><option value="">Jugador 2</option></select>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label>Pareja 2:</label>
-                    <div class="player-container">
-                        <select id="h-t2p1" required><option value="">Jugador 1</option></select>
-                        <select id="h-t2p2" required><option value="">Jugador 2</option></select>
-                    </div>
-                </div>`;
-        } else if (gameType === 'individual') {
-            playersConfig.innerHTML = `
-                <div class="form-group">
-                    <label>Contendientes:</label>
-                    <div class="player-container">
-                        <select id="h-ind1" required><option value="">Jugador 1</option></select>
-                        <select id="h-ind2" required><option value="">Jugador 2</option></select>
-                    </div>
-                </div>`;
-        } else if (gameType === 'triples') {
-            playersConfig.innerHTML = `
-                <div class="form-group">
-                    <label>Contendientes (3 jugadores):</label>
-                    <div class="player-container" style="grid-template-columns: repeat(3, 1fr);">
-                        <select id="h-trip1" required><option value="">Jugador 1</option></select>
-                        <select id="h-trip2" required><option value="">Jugador 2</option></select>
-                        <select id="h-trip3" required><option value="">Jugador 3</option></select>
-                    </div>
-                </div>`;
-        }
-        
-        // Poblar selects recién creados con los jugadores existentes
-        playersConfig.querySelectorAll('select').forEach(select => {
-            players.forEach(p => {
-                const opt = document.createElement('option');
-                opt.value = p.id; opt.textContent = p.name;
-                select.appendChild(opt);
-            });
-            // Escuchar cambios para actualizar dinámicamente el combo de "Jugador Ganador"
-            select.addEventListener('change', populateManualWinnerSelect);
-        });
+    .stMetric {
+        background: linear-gradient(135deg,rgba(13,15,24,0.9) 0%,rgba(20,25,45,0.9) 100%) !important;
+        border: 1px solid #00f0ff !important;
+        border-radius: 10px !important;
+        padding: 20px !important;
+        box-shadow: 0 0 15px rgba(0,240,255,0.24) !important;
     }
-
-    function populateManualWinnerSelect() {
-        const winnerSelect = document.getElementById('winning-player');
-        winnerSelect.innerHTML = '<option value="">Seleccionar ganador</option>';
-        const activeSelects = document.getElementById('players-config').querySelectorAll('select');
-        
-        let addedIds = new Set();
-        activeSelects.forEach(sel => {
-            if(sel.value && !addedIds.has(sel.value)) {
-                addedIds.add(sel.value);
-                const player = players.find(p => p.id == sel.value);
-                if(player) {
-                    const opt = document.createElement('option');
-                    opt.value = player.id; opt.textContent = player.name;
-                    winnerSelect.appendChild(opt);
-                }
-            }
-        });
+    [data-testid="stMetricValue"] {
+        font-family: 'Orbitron', sans-serif !important;
+        color: #00f0ff !important;
+        font-size: 2.4rem !important;
+        text-shadow: 0 0 15px rgba(0,240,255,0.8) !important;
     }
-
-    gameForm.addEventListener('submit', function(e) {
-        e.preventDefault();
-        const date = document.getElementById('game-date').value;
-        const type = document.getElementById('game-type').value;
-        const winnerId = parseInt(document.getElementById('winning-player').value);
-        const points = parseInt(document.getElementById('game-points').value);
-        
-        const activeSelects = Array.from(document.getElementById('players-config').querySelectorAll('select')).map(s => parseInt(s.value));
-        
-        if (new Set(activeSelects).size !== activeSelects.length) {
-            alert("Error: No puedes duplicar un mismo jugador en la partida.");
-            return;
-        }
-
-        const involvedPlayers = activeSelects.map(id => players.find(p => p.id === id));
-        const winner = players.find(p => p.id === winnerId);
-
-        // Estructurar el registro de guardado
-        const gameRecord = {
-            id: Date.now(),
-            date: date,
-            type: type,
-            playerNames: involvedPlayers.map(p => p.name).join(' vs '),
-            winnerName: winner.name,
-            points: points,
-            rawInvolvedIds: activeSelects,
-            winnerId: winnerId
-        };
-
-        games.push(gameRecord);
-        saveData('dominoGames', games);
-        processGlobalStats(type, activeSelects, winnerId, points);
-        
-        gameForm.reset();
-        updateGameFormUI();
-        updateGamesHistoryTable();
-        updatePlayersUI();
-        alert('¡Partida manual guardada exitosamente!');
-    });
-
-    function updateGamesHistoryTable() {
-        gamesTable.innerHTML = '';
-        [...games].reverse().forEach(game => {
-            const row = document.createElement('tr');
-            row.innerHTML = `
-                <td>${game.date}</td>
-                <td><span class="team-badge" style="background:${game.type==='parejas'?'var(--primary)':'var(--accent)'}">${game.type.toUpperCase()}</span></td>
-                <td>${game.playerNames}</td>
-                <td><i class="fas fa-crown" style="color:var(--accent)"></i> <strong>${game.winnerName}</strong></td>
-                <td><strong>${game.points} pts</strong></td>
-            `;
-            gamesTable.appendChild(row);
-        });
+    [data-testid="stMetricLabel"] {
+        color: #ff007f !important;
+        font-weight: bold !important;
+        font-size: 1.1rem !important;
+        letter-spacing: 1px;
     }
-
-    // --- MÓDULO INTERACTIVO: PARTIDA EN VIVO ---
-    const liveGameTypeBtns = document.querySelectorAll('.game-type-btn');
-    const liveTargetSelect = document.getElementById('game-target');
-    const targetDisplay = document.getElementById('target-display');
-
-    liveGameTypeBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            if (currentGame.hands.length > 0 && !currentGame.completed) {
-                if(!confirm("Hay una partida en curso. Cambiar de tipo reiniciará la mesa actual. ¿Proceder?")) return;
-            }
-            liveGameTypeBtns.forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            currentGame.type = btn.getAttribute('data-type');
-            resetGame();
-        });
-    });
-
-    liveTargetSelect.addEventListener('change', (e) => {
-        currentGame.target = parseInt(e.target.value);
-        targetDisplay.textContent = `Meta: ${currentGame.target} puntos`;
-        checkLiveGameStatus();
-    });
-
-    function updateLiveGameUI() {
-        targetDisplay.textContent = `Meta: ${currentGame.target} puntos`;
-        const container = document.getElementById('players-container');
-        container.innerHTML = '';
-
-        if (currentGame.type === 'parejas') {
-            container.innerHTML = `
-                <div class="player-field"><label>Pareja A - Jugador 1:</label><select id="lg-p1" onchange="syncLivePlayers()"></select></div>
-                <div class="player-field"><label>Pareja A - Jugador 2:</label><select id="lg-p2" onchange="syncLivePlayers()"></select></div>
-                <div class="player-field"><label>Pareja B - Jugador 1:</label><select id="lg-p3" onchange="syncLivePlayers()"></select></div>
-                <div class="player-field"><label>Pareja B - Jugador 2:</label><select id="lg-p4" onchange="syncLivePlayers()"></select></div>`;
-        } else if (currentGame.type === 'individual') {
-            container.innerHTML = `
-                <div class="player-field"><label>Jugador Individual A:</label><select id="lg-p1" onchange="syncLivePlayers()"></select></div>
-                <div class="player-field"><label>Jugador Individual B:</label><select id="lg-p2" onchange="syncLivePlayers()"></select></div>`;
-        } else if (currentGame.type === 'triples') {
-            container.innerHTML = `
-                <div class="player-field"><label>Jugador A:</label><select id="lg-p1" onchange="syncLivePlayers()"></select></div>
-                <div class="player-field"><label>Jugador B:</label><select id="lg-p2" onchange="syncLivePlayers()"></select></div>
-                <div class="player-field"><label>Jugador C:</label><select id="lg-p3" onchange="syncLivePlayers()"></select></div>`;
-        }
-
-        container.querySelectorAll('select').forEach((select, index) => {
-            select.innerHTML = '<option value="">Elegir Jugador</option>';
-            players.forEach(p => {
-                const opt = document.createElement('option');
-                opt.value = p.id; opt.textContent = p.name;
-                select.appendChild(opt);
-            });
-            if(currentGame.players[index]) select.value = currentGame.players[index];
-        });
-
-        renderScoreboards();
-        renderHandsHistory();
+    .stButton>button {
+        background: transparent !important;
+        color: #00f0ff !important;
+        border: 2px solid #00f0ff !important;
+        border-radius: 4px !important;
+        padding: 10px 24px !important;
+        font-family: 'Orbitron', sans-serif !important;
+        font-weight: bold !important;
+        letter-spacing: 1px;
+        transition: all 0.3s ease !important;
+        box-shadow: 0 0 8px rgba(0,240,255,0.18) !important;
+        width: 100%;
     }
-
-    function syncLivePlayers() {
-        const selects = document.getElementById('players-container').querySelectorAll('select');
-        currentGame.players = Array.from(selects).map(s => parseInt(s.value) || null);
-        
-        // Inicializar anotadores si están listos
-        if(!currentGame.players.includes(null)) {
-            renderScoreboards();
-            renderHandInputsUI();
-        }
+    .stButton>button:hover {
+        background: #00f0ff !important;
+        color: #12151c !important;
+        box-shadow: 0 0 20px rgba(0,240,255,0.7) !important;
+        transform: scale(1.02);
     }
-
-    function renderScoreboards() {
-        const sbContainer = document.getElementById('scoreboards-container');
-        sbContainer.innerHTML = '';
-
-        if(currentGame.players.includes(null) || currentGame.players.length === 0) {
-            sbContainer.innerHTML = `<p style="text-align:center; color: var(--dark); padding:10px;">Configure todos los jugadores para activar la pizarra de anotaciones.</p>`;
-            return;
-        }
-
-        const grid = document.createElement('div');
-        grid.className = 'stats-grid';
-
-        const teams = getTeamStructures();
-        teams.forEach(team => {
-            const card = document.createElement('div');
-            card.className = 'stat-card';
-            card.style.textAlign = 'center';
-            
-            const score = currentGame.scores[team.id] || 0;
-            card.innerHTML = `
-                <h3><i class="fas fa-shield-alt"></i> ${team.name}</h3>
-                <div class="score-display" style="font-size:3.5rem; color:var(--secondary); margin:15px 0;">${score}</div>
-                <p style="font-size:0.9rem; color:#666;">Meta: ${currentGame.target} pts</p>
-            `;
-            grid.appendChild(card);
-        });
-
-        sbContainer.appendChild(grid);
+    .stDataFrame, table {
+        border: 1px solid #8a2be2 !important;
+        background-color: #161b22 !important;
     }
+</style>
+"""
+st.markdown(cyber_css, unsafe_allow_html=True)
+st.set_page_config(page_title="DOMINO PRO", layout="wide", page_icon="⚡")
 
-    function renderHandInputsUI() {
-        const inputContainer = document.getElementById('hand-inputs');
-        inputContainer.innerHTML = '';
-        const teams = getTeamStructures();
+# =============== ESTADO DE SESIÓN ================
+if 'en_juego' not in st.session_state:
+    st.session_state.en_juego = False
+if 'historial_manos' not in st.session_state:
+    st.session_state.historial_manos = []
 
-        const wrapper = document.createElement('div');
-        wrapper.className = 'player-container';
-        
-        teams.forEach(team => {
-            wrapper.innerHTML += `
-                <div class="player-field">
-                    <label>Puntos anotados por ${team.name}:</label>
-                    <input type="number" id="input-score-${team.id}" class="target-input" min="0" value="0" style="width:100%;">
-                </div>`;
-        });
-        inputContainer.appendChild(wrapper);
-    }
+st.title("🪐 DOMINO // CORE_OS")
+st.caption("Dominio estadístico centralizado • Cyberpunk Edition")
+st.write("---")
 
-    function getTeamStructures() {
-        if(currentGame.players.includes(null) || currentGame.players.length === 0) return [];
-        
-        const pObjects = currentGame.players.map(id => players.find(p => p.id === id) || {name: 'Desconocido'});
-        
-        if (currentGame.type === 'parejas') {
-            return [
-                { id: 'T1', name: `Pareja A (${pObjects[0].name} / ${pObjects[1].name})`, playerIds: [currentGame.players[0], currentGame.players[1]] },
-                { id: 'T2', name: `Pareja B (${pObjects[2].name} / ${pObjects[3].name})`, playerIds: [currentGame.players[2], currentGame.players[3]] }
-            ];
-        } else if (currentGame.type === 'individual') {
-            return [
-                { id: 'I1', name: pObjects[0].name, playerIds: [currentGame.players[0]] },
-                { id: 'I2', name: pObjects[1].name, playerIds: [currentGame.players[1]] }
-            ];
-        } else { // Triples
-            return [
-                { id: 'R1', name: pObjects[0].name, playerIds: [currentGame.players[0]] },
-                { id: 'R2', name: pObjects[1].name, playerIds: [currentGame.players[1]] },
-                { id: 'R3', name: pObjects[2].name, playerIds: [currentGame.players[2]] }
-            ];
-        }
-    }
+menu = ["🎮 MESA EN VIVO", "📊 HISTORIAL DE PARTIDAS", "🏆 RANKINGS", "👤 JUGADORES"]
+choice = st.sidebar.selectbox("MENÚ PRINCIPAL", menu)
 
-    function addHand() {
-        if(currentGame.players.includes(null) || currentGame.players.length === 0 || currentGame.completed) {
-            alert("No hay una mesa activa configurada o el juego ya concluyó.");
-            return;
-        }
+# =============== MODULO JUGADORES ==================
+if choice == "👤 JUGADORES":
+    st.subheader("Alta y actualización de jugadores")
+    nuevo = st.text_input("Nombre del Nuevo Jugador")
+    if st.button("Registrar jugador"):
+        if nuevo.strip():
+            if insert_db("INSERT INTO jugadores(nombre) VALUES (?)", (nuevo.strip(),)):
+                st.success(f"{nuevo.strip()} creado exitosamente.")
+                st.experimental_rerun()
+            else:
+                st.error("Error: Nombre duplicado.")
+    st.write("### Lista de Jugadores Registrados")
+    df_j = query_db("SELECT id as ID, nombre as Nombre FROM jugadores ORDER BY nombre ASC")
+    st.dataframe(df_j, use_container_width=True, hide_index=True)
 
-        const teams = getTeamStructures();
-        let currentHandScores = {};
-        let totalHandPoints = 0;
+# =============== MODULO MESA EN VIVO ===============
+elif choice == "🎮 MESA EN VIVO":
+    df_j = query_db("SELECT id, nombre FROM jugadores ORDER BY nombre ASC")
+    jugadores_dict = dict(zip(df_j['nombre'], df_j['id']))
+    lista_nombres = list(jugadores_dict.keys())
+    # Chequeo mínimo de jugadores
+    if len(lista_nombres) < 2:
+        st.info("Debes registrar al menos 2 jugadores.")
+    else:
+        if not st.session_state.en_juego:
+            st.subheader("Configuración de la Mesa")
+            col_conf1, col_conf2 = st.columns(2)
+            with col_conf1:
+                modalidad = st.radio("Modalidad de juego:", ["2x2 (Parejas)", "1x1 (Individual)", "1x1x1 (Triples)"], horizontal=True)
+                limite = st.selectbox("Límite de puntos:", [100,150,200,250,300,350,400,450,500], index=2)
+            st.write("#### Selecciona Jugadores para cada posición")
+            # Asientos
+            col_as1, col_as2, col_as3, col_as4 = st.columns(4)
+            j1, j2, j3, j4 = None, None, None, None
+            with col_as1: j1 = st.selectbox("J1 (ALPHA)", lista_nombres, index=0)
+            with col_as2: 
+                idx = min(1, len(lista_nombres)-1)
+                j2 = st.selectbox("J2 (BETA)", lista_nombres, index=idx)
+            with col_as3:
+                idx = min(2, len(lista_nombres)-1)
+                if "2x2" in modalidad: j3 = st.selectbox("J3 (GAMMA)", lista_nombres, index=idx)
+                elif "1x1x1" in modalidad: j3 = st.selectbox("J3 (OMEGA)", lista_nombres, index=idx)
+            with col_as4:
+                idx = min(3, len(lista_nombres)-1)
+                if "2x2" in modalidad: j4 = st.selectbox("J4 (DELTA)", lista_nombres, index=idx)
+            # Validación
+            used_names = [x for x in [j1, j2, j3, j4] if x is not None]
+            if len(used_names) != len(set(used_names)):
+                st.error("Un jugador no puede duplicarse en posiciones.")
+            else:
+                if st.button("Iniciar mesa"):
+                    st.session_state.modalidad = modalidad
+                    st.session_state.limite = limite
+                    st.session_state.j1 = j1; st.session_state.j2 = j2; st.session_state.j3 = j3; st.session_state.j4 = j4
+                    st.session_state.pts1 = 0; st.session_state.pts2 = 0; st.session_state.pts3 = 0
+                    st.session_state.historial_manos = []
+                    st.session_state.en_juego = True
+                    st.rerun()
+        else:
+            st.subheader(f"Mesa activa: {st.session_state.modalidad.upper()} / a {st.session_state.limite} PTS")
+            # MÉTRICAS DE PUNTAJE
+            if "2x2" in st.session_state.modalidad:
+                c1, c2 = st.columns(2)
+                c1.metric(f"Pareja ALPHA ({st.session_state.j1} + {st.session_state.j2})", st.session_state.pts1)
+                c2.metric(f"Pareja BETA ({st.session_state.j3} + {st.session_state.j4})", st.session_state.pts2)
+                max_actual = max(st.session_state.pts1, st.session_state.pts2)
+            elif "1x1" in st.session_state.modalidad:
+                c1, c2 = st.columns(2)
+                c1.metric(f"Jugador ALPHA ({st.session_state.j1})", st.session_state.pts1)
+                c2.metric(f"Jugador BETA ({st.session_state.j2})", st.session_state.pts2)
+                max_actual = max(st.session_state.pts1, st.session_state.pts2)
+            else:
+                c1, c2, c3 = st.columns(3)
+                c1.metric(f"ALPHA ({st.session_state.j1})", st.session_state.pts1)
+                c2.metric(f"BETA ({st.session_state.j2})", st.session_state.pts2)
+                c3.metric(f"OMEGA ({st.session_state.j3})", st.session_state.pts3)
+                max_actual = max(st.session_state.pts1, st.session_state.pts2, st.session_state.pts3)
+            st.write("---")
+            if max_actual < st.session_state.limite:
+                st.write("#### Ingreso de manus de puntaje")
+                col_m1, col_m2, col_m3 = st.columns(3)
+                with col_m1: add1 = st.number_input("Puntos ALPHA:", min_value=0, max_value=150, value=0, step=1)
+                with col_m2: add2 = st.number_input("Puntos BETA:", min_value=0, max_value=150, value=0, step=1)
+                with col_m3: add3 = st.number_input("Puntos OMEGA:", min_value=0, max_value=150, value=0, step=1) if "1x1x1" in st.session_state.modalidad else 0
+                if st.button("Registrar mano"):
+                    # Validaciones de manos
+                    punto_list = [add1, add2, add3 if "1x1x1" in st.session_state.modalidad else 0]
+                    activos = sum(1 for v in punto_list if v > 0)
+                    if activos != 1:
+                        st.error("Solo un bando puede sumar puntos por mano.")
+                    elif sum(punto_list) == 0:
+                        st.warning("Ingrese al menos un puntaje diferente de cero.")
+                    else:
+                        st.session_state.pts1 += add1
+                        st.session_state.pts2 += add2
+                        st.session_state.pts3 += add3
+                        st.session_state.historial_manos.append({'ALPHA': add1, 'BETA': add2, 'OMEGA': add3 if "1x1x1" in st.session_state.modalidad else 0})
+                        st.rerun()
+            else:
+                # Detección de victoria
+                st.success("¡Se ha alcanzado el límite establecido! 🎉")
+                es_perfecta = 1 if (st.session_state.pts1 >= st.session_state.limite and st.session_state.pts2 == 0) or (st.session_state.pts2 >= st.session_state.limite and st.session_state.pts1 == 0) else 0
+                if es_perfecta == 1:
+                    st.markdown("<h3 style='color:#ff0055 !important;'>💥 BLANQUEADA CRÍTICA (CHOLA DETECTADA) 💥</h3>", unsafe_allow_html=True)
+                if st.button("Guardar partida en historial"):
+                    id_j1 = jugadores_dict[st.session_state.j1]; id_j2 = jugadores_dict[st.session_state.j2]
+                    id_j3 = jugadores_dict.get(st.session_state.j3) if st.session_state.j3 else None
+                    id_j4 = jugadores_dict.get(st.session_state.j4) if st.session_state.j4 else None
+                    if st.session_state.pts1 >= st.session_state.limite: ganador_txt = f"{id_j1}-{id_j2}" if "2x2" in st.session_state.modalidad else f"{id_j1}"
+                    elif st.session_state.pts2 >= st.session_state.limite: ganador_txt = f"{id_j3}-{id_j4}" if "2x2" in st.session_state.modalidad else f"{id_j2}"
+                    else: ganador_txt = f"{id_j3}"
+                    sql_save = """INSERT INTO partidas 
+                        (modalidad, limite_puntos, j1_id, j2_id, j3_id, j4_id, puntos_p1, puntos_p2, puntos_p3, ganador_id_or_pareja, es_perfecta)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
+                    insert_db(sql_save, (st.session_state.modalidad, st.session_state.limite, id_j1, id_j2, id_j3, id_j4, st.session_state.pts1, st.session_state.pts2, st.session_state.pts3, ganador_txt, es_perfecta))
+                    st.session_state.en_juego = False
+                    st.session_state.historial_manos = []
+                    st.success("Partida registrada en el historial.")
+                    st.rerun()
+            if st.session_state.historial_manos:
+                st.write("#### Historial de manos en curso")
+                st.table(pd.DataFrame(st.session_state.historial_manos))
+                if st.button("Eliminar última mano"):
+                    ult = st.session_state.historial_manos.pop()
+                    st.session_state.pts1 -= ult['ALPHA']; st.session_state.pts2 -= ult['BETA']; st.session_state.pts3 -= ult['OMEGA']
+                    st.rerun()
+            if st.button("❌ Abortar partida", key="CancelBtn"):
+                st.session_state.en_juego = False
+                st.session_state.historial_manos = []
+                st.rerun()
 
-        // Leer datos ingresados
-        for(let team of teams) {
-            const val = parseInt(document.getElementById(`input-score-${team.id}`).value) || 0;
-            if(val < 0) { alert("Los puntos no pueden ser negativos"); return; }
-            if(val > 0) totalHandPoints += val;
-            currentHandScores[team.id] = val;
-        }
+# =============== HISTORIAL DE PARTIDAS (y stats) ==============
+elif choice == "📊 HISTORIAL DE PARTIDAS":
+    st.subheader("Historial de Partidas")
+    df_b = query_db("""
+        SELECT p.id as ID, p.modalidad as Modalidad, p.limite_puntos as Límite,
+               j1.nombre as J1, j2.nombre as J2, j3.nombre as J3, j4.nombre as J4,
+               p.puntos_p1 as PTS_1, p.puntos_p2 as PTS_2, p.puntos_p3 as PTS_3,
+               p.ganador_id_or_pareja as Ganador, 
+               CASE WHEN p.es_perfecta = 1 THEN '💥 BLANQUEADA' ELSE 'ESTÁNDAR' END as Subtipo
+        FROM partidas p
+        LEFT JOIN jugadores j1 ON p.j1_id = j1.id LEFT JOIN jugadores j2 ON p.j2_id = j2.id
+        LEFT JOIN jugadores j3 ON p.j3_id = j3.id LEFT JOIN jugadores j4 ON p.j4_id = j4.id ORDER BY p.id DESC
+    """)
+    st.dataframe(df_b, use_container_width=True, hide_index=True)
 
-        if(totalHandPoints === 0) {
-            alert("Por favor ingrese los puntos de la mano para el bando ganador.");
-            return;
-        }
+# =============== RANKINGS/MVP/LOGROS ===============
+elif choice == "🏆 RANKINGS":
+    st.subheader("Cuadro de Honor & Efectividades")
+    filtro = st.radio("Ventana de tiempo:", ["Hoy", "Última semana", "Último mes"], horizontal=True)
+    if filtro == "Hoy": txt_where = "date(p.fecha, 'localtime') = date('now', 'localtime')"
+    elif filtro == "Última semana": txt_where = "date(p.fecha, 'localtime') >= date('now', 'localtime', '-7 days')"
+    else: txt_where = "date(p.fecha, 'localtime') >= date('now', 'localtime', '-30 days')"
+    # MVP (más victorias)
+    df_mvp = query_db(f"""
+        SELECT j.nombre as Jugador, COUNT(p.id) as Partidas,
+               SUM(CASE 
+                    WHEN (p.modalidad LIKE '2x2%' AND (j.id=p.j1_id OR j.id=p.j2_id) AND p.puntos_p1 > p.puntos_p2) THEN 1
+                    WHEN (p.modalidad LIKE '2x2%' AND (j.id=p.j3_id OR j.id=p.j4_id) AND p.puntos_p2 > p.puntos_p1) THEN 1
+                    WHEN (p.modalidad LIKE '1x1%' AND j.id=p.j1_id AND p.puntos_p1 > p.puntos_p2) THEN 1
+                    WHEN (p.modalidad LIKE '1x1%' AND j.id=p.j2_id AND p.puntos_p2 > p.puntos_p1) THEN 1
+                    ELSE 0 END) as Victorias
+        FROM jugadores j JOIN partidas p ON j.id IN (p.j1_id, p.j2_id, p.j3_id, p.j4_id) WHERE {txt_where}
+        GROUP BY j.id HAVING Victorias > 0
+        ORDER BY Victorias DESC LIMIT 1
+    """)
+    if not df_mvp.empty:
+        st.markdown(f"""
+        <div style='border: 1.5px solid #00f0ff; padding: 20px; border-radius: 8px; background: #161b22; box-shadow: 0 0 15px rgba(0,240,255,0.24); text-align:center;'>
+        <h3 style='color:#00f0ff;'>🏅 Cyber_MVP {filtro}</h3>
+        <span style='font-size:2.2rem; color:#fff; font-family:Orbitron, sans-serif;'>{df_mvp.iloc[0]['Jugador']}</span><br>
+        <span style='color:#ff007f;'>Récord: {df_mvp.iloc[0]['Victorias']} Victorias</span>
+        </div>
+        """, unsafe_allow_html=True)
+    else:
+        st.info("No hay MVP registrado en esta ventana temporal.")
+    st.write("#### Ranking Individual (global)")
+    df_ind = query_db("""
+        SELECT j.nombre as Jugador,
+               COUNT(p.id) as Partidas,
+               SUM(CASE 
+                        WHEN (p.modalidad LIKE '2x2%' AND (j.id=p.j1_id OR j.id=p.j2_id) AND p.puntos_p1 > p.puntos_p2) THEN 1
+                        WHEN (p.modalidad LIKE '2x2%' AND (j.id=p.j3_id OR j.id=p.j4_id) AND p.puntos_p2 > p.puntos_p1) THEN 1
+                        WHEN (p.modalidad LIKE '1x1%' AND j.id=p.j1_id AND p.puntos_p1 > p.puntos_p2) THEN 1
+                        WHEN (p.modalidad LIKE '1x1%' AND j.id=p.j2_id AND p.puntos_p2 > p.puntos_p1) THEN 1
+                        ELSE 0 END) as Victorias
+        FROM jugadores j JOIN partidas p ON j.id IN (p.j1_id, p.j2_id, p.j3_id, p.j4_id)
+        GROUP BY j.id
+        ORDER BY Victorias DESC
+    """)
+    if not df_ind.empty:
+        df_ind['Fallos'] = df_ind['Partidas'] - df_ind['Victorias']
+        df_ind['Efectividad %'] = ((df_ind['Victorias'] / df_ind['Partidas'])*100).round(1)
+        st.dataframe(df_ind, use_container_width=True, hide_index=True)
 
-        // Registrar e indexar puntuaciones agregadas
-        currentGame.hands.push(currentHandScores);
-        
-        // Sumar al global de la partida
-        teams.forEach(t => {
-            currentGame.scores[t.id] = (currentGame.scores[t.id] || 0) + currentHandScores[t.id];
-        });
-
-        renderScoreboards();
-        renderHandsHistory();
-        renderHandInputsUI(); // Limpiar inputs
-        checkLiveGameStatus();
-    }
-
-    function renderHandsHistory() {
-        const header = document.getElementById('hands-header');
-        const container = document.getElementById('hands-container');
-        container.innerHTML = '';
-        
-        const teams = getTeamStructures();
-        if(teams.length === 0) return;
-
-        // Configurar rejilla dinámica según número de bandos
-        const gridColumns = `50px repeat(${teams.length}, 1fr) ${currentGame.type === 'parejas' ? '1fr' : ''}`;
-        header.style.gridTemplateColumns = gridColumns;
-        
-        header.innerHTML = `<div>Mano</div>`;
-        teams.forEach(t => {
-            header.innerHTML += `<div>${currentGame.type === 'parejas' ? t.id : t.name}</div>`;
-        });
-
-        currentGame.hands.forEach((hand, idx) => {
-            const row = document.createElement('div');
-            row.className = 'hand-row';
-            row.style.gridTemplateColumns = gridColumns;
-            row.innerHTML = `<div>#${idx + 1}</div>`;
-            
-            teams.forEach(t => {
-                row.innerHTML += `<div>${hand[t.id] || 0}</div>`;
-            });
-            container.appendChild(row);
-        });
-
-        // Fila final con Totales acumulados
-        if(currentGame.hands.length > 0) {
-            const totalRow = document.createElement('div');
-            totalRow.className = 'hand-row hand-total';
-            totalRow.style.gridTemplateColumns = gridColumns;
-            totalRow.innerHTML = `<div>TOTAL</div>`;
-            teams.forEach(t => {
-                totalRow.innerHTML += `<div>${currentGame.scores[t.id] || 0}</div>`;
-            });
-            container.appendChild(totalRow);
-        }
-    }
-
-    function checkLiveGameStatus() {
-        if(currentGame.completed) return;
-
-        const teams = getTeamStructures();
-        let potentialWinners = [];
-
-        teams.forEach(t => {
-            if((currentGame.scores[t.id] || 0) >= currentGame.target) {
-                potentialWinners.push(t);
-            }
-        });
-
-        if(potentialWinners.length > 0) {
-            // Si hay empate por anotación simultánea, gana el puntaje más alto
-            potentialWinners.sort((a,b) => currentGame.scores[b.id] - currentGame.scores[a.id]);
-            const finalWinner = potentialWinners[0];
-
-            currentGame.completed = true;
-            
-            const msgBox = document.getElementById('game-result');
-            const msgText = document.getElementById('winning-message');
-            msgText.innerHTML = `🏆 El bando <strong>${finalWinner.name}</strong> ha alcanzado la meta con <strong>${currentGame.scores[finalWinner.id]} puntos</strong> de un objetivo de ${currentGame.target}.`;
-            msgBox.style.display = 'block';
-
-            // Activar callback del botón de guardado en la Base de Datos local
-            document.getElementById('save-game-btn').onclick = () => {
-                saveLiveGameToHistory(finalWinner);
-            };
-        }
-    }
-
-    function saveLiveGameToHistory(winningTeam) {
-        const teams = getTeamStructures();
-        const dateStr = new Date().toISOString().slice(0, 10);
-        
-        // Determinar un ID de jugador para mapear como "Ganador Oficial" de la partida
-        // En parejas se atribuye al primer integrante registrado para fines de normalización
-        const primaryWinnerId = winningTeam.playerIds[0];
-        const allPlayersIds = teams.flatMap(t => t.playerIds);
-        const playerNamesStr = teams.map(t => t.name).join(' vs ');
-
-        const gameRecord = {
-            id: Date.now(),
-            date: dateStr,
-            type: currentGame.type,
-            playerNames: playerNamesStr,
-            winnerName: players.find(p => p.id === primaryWinnerId).name,
-            points: currentGame.scores[winningTeam.id],
-            rawInvolvedIds: allPlayersIds,
-            winnerId: primaryWinnerId
-        };
-
-        games.push(gameRecord);
-        saveData('dominoGames', games);
-        
-        // Procesar variables estadísticas
-        processGlobalStats(currentGame.type, allPlayersIds, primaryWinnerId, currentGame.scores[winningTeam.id], winningTeam.playerIds);
-
-        updateGamesHistoryTable();
-        updatePlayersUI();
-        resetGame();
-        
-        alert("¡Mesa finalizada guardada con éxito en el historial histórico!");
-        // Redirigir a pestaña de estadísticas
-        document.querySelector('[data-tab="players"]').click();
-    }
-
-    function resetGame() {
-        currentGame.scores = {};
-        currentGame.hands = [];
-        currentGame.completed = false;
-        
-        document.getElementById('game-result').style.display = 'none';
-        
-        // Restablecer contadores iniciales a cero por bando
-        const teams = getTeamStructures();
-        teams.forEach(t => currentGame.scores[t.id] = 0);
-
-        renderScoreboards();
-        renderHandsHistory();
-        if(!currentGame.players.includes(null) && currentGame.players.length > 0) renderHandInputsUI();
-    }
-
-    // --- PROCESAMIENTO MATEMÁTICO DE ESTADÍSTICAS ---
-    function processGlobalStats(type, allPlayerIds, winnerId, points, winningTeamPlayerIds = []) {
-        
-        // 1. Puntos directos e individuales/parejas
-        allPlayerIds.forEach(id => {
-            const player = players.find(p => p.id === id);
-            if(!player) return;
-
-            player.gamesPlayed += 1;
-            
-            // Determinar victoria
-            let isWinner = false;
-            if (type === 'parejas' && winningTeamPlayerIds.length > 0) {
-                isWinner = winningTeamPlayerIds.includes(id);
-            } else {
-                isWinner = (id === winnerId);
-            }
-
-            if(isWinner) {
-                player.gamesWon += 1;
-                if(type === 'parejas') {
-                    player.teamPoints += points;
-                } else {
-                    player.individualPoints += points;
-                }
-            } else {
-                player.gamesLost += 1;
-            }
-
-            player.totalPoints = player.individualPoints + player.teamPoints;
-            player.average = (player.gamesWon / player.gamesPlayed) * 100;
-        });
-
-        saveData('dominoPlayers', players);
-    }
-
-    function updateStats() {
-        const indTableBody = document.getElementById('individual-stats').querySelector('tbody');
-        const teamTableBody = document.getElementById('team-stats').querySelector('tbody');
-        const pointsTableBody = document.getElementById('points-stats').querySelector('tbody');
-
-        // Limpiar
-        indTableBody.innerHTML = '';
-        teamTableBody.innerHTML = '';
-        pointsTableBody.innerHTML = '';
-
-        // A. Ranking Individuales (Filtro por partidas ganadas de forma descendente)
-        const sortedIndividual = [...players].sort((a,b) => b.average - a.average);
-        sortedIndividual.forEach(p => {
-            indTableBody.innerHTML += `
-                <tr>
-                    <td><strong>${p.name}</strong></td>
-                    <td>${p.gamesWon}</td>
-                    <td>${p.gamesLost}</td>
-                    <td><span class="team-badge" style="background:var(--success)">${p.average.toFixed(1)}%</span></td>
-                </tr>`;
-        });
-
-        // B. Recomponer Mejores Parejas desde el Historial Clínico de Partidas
-        let teamMap = {};
-        games.filter(g => g.type === 'parejas').forEach(g => {
-            // El campo playerNames contiene las cadenas descriptivas de parejas estructuradas
-            const splitTeams = g.playerNames.split(' vs '); 
-            if(splitTeams.length === 2) {
-                const tA = splitTeams[0], tB = splitTeams[1];
-                if(!teamMap[tA]) teamMap[tA] = {name: tA, won: 0, lost: 0};
-                if(!teamMap[tB]) teamMap[tB] = {name: tB, won: 0, lost: 0};
-
-                if(g.playerNames.includes(g.winnerName)) {
-                    // Enfoque simplificado por emparejamiento de cadenas
-                    if(tA.includes(g.winnerName)) { teamMap[tA].won++; teamMap[tB].lost++; }
-                    else { teamMap[tB].won++; teamMap[tA].lost++; }
-                }
-            }
-        });
-
-        const sortedTeams = Object.values(teamMap).sort((a,b) => {
-            const avgB = b.won / ((b.won + b.lost) || 1);
-            const avgA = a.won / ((a.won + a.lost) || 1);
-            return avgB - avgA;
-        });
-
-        sortedTeams.forEach(t => {
-            const totalG = t.won + t.lost;
-            const avg = (t.won / (totalG || 1)) * 100;
-            teamTableBody.innerHTML += `
-                <tr>
-                    <td><small>${t.name}</small></td>
-                    <td>${t.won}</td>
-                    <td>${t.lost}</td>
-                    <td><strong>${avg.toFixed(1)}%</strong></td>
-                </tr>`;
-        });
-
-        // C. Puntos Acumulados
-        const sortedPoints = [...players].sort((a,b) => b.totalPoints - a.totalPoints);
-        sortedPoints.forEach(p => {
-            pointsTableBody.innerHTML += `
-                <tr>
-                    <td><strong>${p.name}</strong></td>
-                    <td>${p.individualPoints} pts</td>
-                    <td>${p.teamPoints} pts</td>
-                    <td><span style="color:var(--secondary); font-weight:bold;">${p.totalPoints} pts</span></td>
-                </tr>`;
-        });
-    }
-
-    // --- PROGRESO Y LOGROS ---
-    document.getElementById('selected-player').addEventListener('change', updateProgressUI);
-
-    function updateProgressUI() {
-        const id = parseInt(document.getElementById('selected-player').value);
-        const bar = document.getElementById('player-progress');
-        const achievedList = document.getElementById('achieved-milestones');
-        const nextList = document.getElementById('next-milestones');
-
-        achievedList.innerHTML = '';
-        nextList.innerHTML = '';
-
-        if(!id) {
-            bar.style.width = '0%';
-            bar.textContent = '0%';
-            achievedList.innerHTML = '<li>Selecciona un jugador para auditar logros.</li>';
-            return;
-        }
-
-        const player = players.find(p => p.id === id);
-        if(!player) return;
-
-        // Calcular porcentaje hacia el hito de 1,000 puntos totales
-        const targetGoal = 1000;
-        const pct = Math.min((player.totalPoints / targetGoal) * 100, 100);
-        bar.style.width = `${pct}%`;
-        bar.textContent = `${pct.toFixed(1)}% (${player.totalPoints} pts)`;
-
-        // Definición estática de hitos de la liga DominoPro
-        const milestones = [
-            { label: "Primeros Pasos", desc: "Anotar 100 puntos totales", check: player.totalPoints >= 100 },
-            { label: "Jugador de Respeto", desc: "Anotar 250 puntos totales", check: player.totalPoints >= 250 },
-            { label: "Capitán de Mesa", desc: "Anotar 500 puntos totales", check: player.totalPoints >= 500 },
-            { label: "Gran Maestro de la Cuadra", desc: "Anotar 1000 puntos totales", check: player.totalPoints >= 1000 }
-        ];
-
-        milestones.forEach(m => {
-            const li = document.createElement('li');
-            li.style.marginBottom = '10px';
-            if(m.check) {
-                li.innerHTML = `<i class="fas fa-medal" style="color:var(--accent);"></i> <strong>${m.label}</strong>: ${m.desc}`;
-                achievedList.appendChild(li);
-            } else {
-                li.innerHTML = `<i class="far fa-circle" style="color:#aaa;"></i> <strong>${m.label}</strong>: ${m.desc}`;
-                nextList.appendChild(li);
-            }
-        });
-    }
-
-    // --- MÓDULOS AUXILIARES ---
-    function saveData(key, data) {
-        localStorage.setItem(key, JSON.stringify(data));
-    }
-
-    // --- INICIALIZACIÓN INICIAL AL CARGAR APP ---
-    document.addEventListener('DOMContentLoaded', () => {
-        updatePlayersUI();
-        updateGamesHistoryTable();
-        updateGameFormUI();
-    });
-</script>
+    st.write("#### Ranking de Duplas")
+    df_praw = query_db("""
+        SELECT j1.nombre || ' + ' || j2.nombre as Dupla, COUNT(*) as Partidas, SUM(CASE WHEN puntos_p1 > puntos_p2 THEN 1 ELSE 0 END) as Victorias
+        FROM partidas p JOIN jugadores j1 ON p.j1_id = j1.id JOIN jugadores j2 ON p.j2_id = j2.id WHERE modalidad LIKE '2x2%' GROUP BY Dupla
+        UNION ALL
+        SELECT j3.nombre || ' + ' || j4.nombre as Dupla, COUNT(*) as Partidas, SUM(CASE WHEN puntos_p2 > puntos_p1 THEN 1 ELSE 0 END) as Victorias
+        FROM partidas p JOIN jugadores j3 ON p.j3_id = j3.id JOIN jugadores j4 ON p.j4_id = j4.id WHERE modalidad LIKE '2x2%' GROUP BY Dupla
+    """)
+    if not df_praw.empty:
+        df_p = df_praw.groupby('Dupla').sum().reset_index()
+        df_p['Efectividad %'] = ((df_p['Victorias'] / df_p['Partidas'])*100).round(1)
+        st.dataframe(df_p.sort_values(by='Efectividad %', ascending=False), use_container_width=True, hide_index=True)
